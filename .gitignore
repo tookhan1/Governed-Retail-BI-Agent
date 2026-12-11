@@ -1,0 +1,14 @@
+# Virtual environments & Python caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Secrets & local env files
+.env
+*.key
+
+# Binary database & temporary output artifacts (regenerated at runtime)
+*.duckdb
+*.duckdb.wal
+*_latest.csv

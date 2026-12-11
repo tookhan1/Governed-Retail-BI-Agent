@@ -1,0 +1,239 @@
+{
+  "timestamp_utc": "2026-12-11T22:25:14.033541+00:00",
+  "elapsed_seconds": 0.283,
+  "provider": "local-policy",
+  "model": "gemini-2.5-flash",
+  "self_healed": false,
+  "join_audits": [
+    {
+      "step": "SQL Join 1: pos_raw + product_master_clean",
+      "join_keys": [
+        "SKU_ID"
+      ],
+      "before_left_rows": 500,
+      "before_left_dollars": 1762681.87,
+      "before_right_rows": 15,
+      "right_duplicate_keys": 0,
+      "before_right_dollars": null,
+      "after_rows": 500,
+      "after_dollars": 1762681.87,
+      "row_delta": 0,
+      "dollar_delta": 0.0,
+      "status": "PASSED"
+    },
+    {
+      "step": "SQL Join 2: pos_with_master + client_shipments_clean",
+      "join_keys": [
+        "Week_Ending",
+        "Retailer",
+        "SKU_ID"
+      ],
+      "before_left_rows": 500,
+      "before_left_dollars": 1762681.87,
+      "before_right_rows": 169,
+      "right_duplicate_keys": 0,
+      "before_right_dollars": 822434.03,
+      "after_rows": 500,
+      "after_dollars": 1762681.87,
+      "row_delta": 0,
+      "dollar_delta": 0.0,
+      "status": "PASSED"
+    }
+  ],
+  "claim_verification": {
+    "total_numeric_claims_checked": 31,
+    "unverified_claims": [],
+    "passed": true
+  },
+  "trace": [
+    {
+      "stage": "Stage 1: Triage",
+      "action": "profile_raw_tables",
+      "detail": {
+        "pos_weekly_sales": {
+          "rows": 500,
+          "columns": [
+            "Week_Ending",
+            "Retailer",
+            "Region",
+            "SKU_ID",
+            "UPC",
+            "Dollar_Sales",
+            "Unit_Sales",
+            "TDPs",
+            "Promo_Flag"
+          ],
+          "total_dollar_sales": 1762681.87,
+          "retailers": [
+            "Kroger",
+            "Target",
+            "Walmart"
+          ],
+          "weeks": [
+            "2026-11-07",
+            "2026-11-14",
+            "2026-11-21",
+            "2026-11-28"
+          ],
+          "short_upc_rows": 0
+        },
+        "product_master": {
+          "rows": 16,
+          "columns": [
+            "SKU_ID",
+            "UPC",
+            "Product_Description",
+            "Category",
+            "Brand",
+            "Base_Price"
+          ],
+          "unique_sku_ids": 15,
+          "duplicate_sku_ids": [
+            "SKU-1005"
+          ],
+          "duplicate_row_count": 1,
+          "short_upc_count": 3,
+          "short_upc_skus": [
+            "SKU-1001",
+            "SKU-1002",
+            "SKU-1003"
+          ]
+        },
+        "client_shipments": {
+          "rows": 169,
+          "columns": [
+            "Week_Ending",
+            "Retailer_Abbrev",
+            "SKU_ID",
+            "UPC",
+            "Shipped_Cases",
+            "Shipped_Units",
+            "Shipment_Dollars"
+          ],
+          "total_shipment_dollars": 822434.03,
+          "distinct_retailer_abbrevs": [
+            "KR",
+            "TGT",
+            "WMT"
+          ],
+          "short_upc_rows": 0
+        }
+      }
+    },
+    {
+      "stage": "Stage 1: Triage",
+      "action": "planned_tool_calls",
+      "detail": {
+        "calls": [
+          {
+            "name": "clean_product_master",
+            "args": {
+              "expected_upc_len": 12,
+              "deduplicate": true
+            }
+          },
+          {
+            "name": "standardize_client_shipments",
+            "args": {
+              "expected_upc_len": 12
+            }
+          }
+        ]
+      }
+    },
+    {
+      "stage": "Stage 1: Execute",
+      "action": "clean_product_master",
+      "detail": {
+        "raw_rows": 16,
+        "clean_rows": 15,
+        "padded_upc_skus": [
+          "SKU-1001",
+          "SKU-1002",
+          "SKU-1003"
+        ],
+        "dropped_duplicate_skus": [
+          "SKU-1005"
+        ],
+        "deduplicated": true,
+        "output_path": "clean_data\\product_master_clean.csv"
+      }
+    },
+    {
+      "stage": "Stage 1: Execute",
+      "action": "standardize_client_shipments",
+      "detail": {
+        "rows": 169,
+        "mapped_retailers": [
+          "Kroger",
+          "Target",
+          "Walmart"
+        ],
+        "total_shipment_dollars": 822434.03,
+        "output_path": "clean_data\\client_shipments_clean.csv"
+      }
+    },
+    {
+      "stage": "Stage 2: SQL Audit",
+      "action": "attempt_1_passed",
+      "detail": {
+        "audits": [
+          {
+            "step": "SQL Join 1: pos_raw + product_master_clean",
+            "join_keys": [
+              "SKU_ID"
+            ],
+            "before_left_rows": 500,
+            "before_left_dollars": 1762681.87,
+            "before_right_rows": 15,
+            "right_duplicate_keys": 0,
+            "before_right_dollars": null,
+            "after_rows": 500,
+            "after_dollars": 1762681.87,
+            "row_delta": 0,
+            "dollar_delta": 0.0,
+            "status": "PASSED"
+          },
+          {
+            "step": "SQL Join 2: pos_with_master + client_shipments_clean",
+            "join_keys": [
+              "Week_Ending",
+              "Retailer",
+              "SKU_ID"
+            ],
+            "before_left_rows": 500,
+            "before_left_dollars": 1762681.87,
+            "before_right_rows": 169,
+            "right_duplicate_keys": 0,
+            "before_right_dollars": 822434.03,
+            "after_rows": 500,
+            "after_dollars": 1762681.87,
+            "row_delta": 0,
+            "dollar_delta": 0.0,
+            "status": "PASSED"
+          }
+        ]
+      }
+    },
+    {
+      "stage": "Stage 3: QBR Analyst",
+      "action": "duckdb_sql_investigations",
+      "detail": {
+        "investigated_skus": [
+          "SKU-2001",
+          "SKU-2002"
+        ],
+        "queries_executed": 7
+      }
+    },
+    {
+      "stage": "Stage 3: Claim Verifier",
+      "action": "verify_claims_against_evidence",
+      "detail": {
+        "total_numeric_claims_checked": 31,
+        "unverified_claims": [],
+        "passed": true
+      }
+    }
+  ]
+}

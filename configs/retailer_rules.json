@@ -1,0 +1,12 @@
+{
+  "expected_upc_length": 12,
+  "retailer_abbrev_map": {
+    "WMT": "Walmart",
+    "TGT": "Target",
+    "KR": "Kroger"
+  },
+  "join_keys": {
+    "pos_to_master": ["SKU_ID"],
+    "pos_to_shipments": ["Week_Ending", "Retailer", "SKU_ID"]
+  }
+}
