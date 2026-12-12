@@ -15,8 +15,44 @@ import duckdb
 import pandas as pd
 
 
+class SchemaContractError(ValueError):
+    """Raised when an incoming CSV fails required column schema validation."""
+
+
 class JoinAuditError(RuntimeError):
     """Raised when a SQL or DataFrame join violates row or dollar invariants."""
+
+
+REQUIRED_SCHEMAS: dict[str, list[str]] = {
+    "pos_weekly_sales.csv": [
+        "Week_Ending",
+        "Retailer",
+        "Region",
+        "SKU_ID",
+        "UPC",
+        "Dollar_Sales",
+        "Unit_Sales",
+        "TDPs",
+        "Promo_Flag",
+    ],
+    "product_master.csv": [
+        "SKU_ID",
+        "UPC",
+        "Product_Description",
+        "Category",
+        "Brand",
+        "Base_Price",
+    ],
+    "client_shipments.csv": [
+        "Week_Ending",
+        "Retailer_Abbrev",
+        "SKU_ID",
+        "UPC",
+        "Shipped_Cases",
+        "Shipped_Units",
+        "Shipment_Dollars",
+    ],
+}
 
 
 @dataclass
@@ -42,6 +78,87 @@ def load_governance_rules(config_path: Path) -> dict[str, Any]:
     return json.loads(config_path.read_text(encoding="utf-8"))
 
 
+def save_governance_rules(config_path: Path, rules: dict[str, Any]) -> None:
+    """Persist updated retailer mappings cleanly to configs/retailer_rules.json."""
+    config_path.parent.mkdir(parents=True, exist_ok=True)
+    config_path.write_text(json.dumps(rules, indent=2) + "\n", encoding="utf-8")
+
+
+def validate_raw_schemas(raw_dir: Path) -> dict[str, list[str]]:
+    """Validate that all required CSVs and columns exist before any profiling or joins."""
+    found_schemas: dict[str, list[str]] = {}
+    for filename, required_cols in REQUIRED_SCHEMAS.items():
+        file_path = raw_dir / filename
+        if not file_path.exists():
+            raise SchemaContractError(
+                f"Data Contract Error: Required file '{filename}' was not found in '{raw_dir}'. "
+                f"Expected columns: {required_cols}"
+            )
+
+        cols = pd.read_csv(file_path, nrows=0).columns.tolist()
+        missing = [c for c in required_cols if c not in cols]
+        if missing:
+            raise SchemaContractError(
+                f"Data Contract Error in '{filename}': Missing required column(s) {missing}. "
+                f"Found column(s): {cols}. Please check your CSV headers before re-running."
+            )
+        found_schemas[filename] = cols
+    return found_schemas
+
+
+def _is_subsequence(short: str, full: str) -> bool:
+    """Return True if all characters of `short` appear in order within `full`."""
+    it = iter(full)
+    return all(ch in it for ch in short)
+
+
+def detect_and_register_retailers(
+    pos_retailers: list[str],
+    shipment_abbrevs: list[str],
+    rules: dict[str, Any],
+    config_path: Path,
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """Detect unmapped retailer codes/names and register canonical mappings automatically."""
+    retailer_map: dict[str, str] = dict(rules.get("retailer_abbrev_map", {}))
+    existing_targets = set(retailer_map.values())
+    pos_lookup = {r.strip().upper(): r.strip() for r in pos_retailers}
+    unmapped_pos = [r.strip() for r in pos_retailers if r.strip() not in existing_targets]
+
+    newly_registered: dict[str, str] = {}
+    for raw_code in shipment_abbrevs:
+        norm = raw_code.strip().upper()
+        if not norm or norm in retailer_map:
+            continue
+
+        canonical: str | None = None
+        if norm in pos_lookup:
+            canonical = pos_lookup[norm]
+        else:
+            candidates = [
+                r
+                for r in unmapped_pos
+                if r.upper().startswith(norm[0]) and _is_subsequence(norm, r.upper())
+            ]
+            if len(candidates) == 1:
+                canonical = candidates[0]
+            elif len(unmapped_pos) == 1:
+                canonical = unmapped_pos[0]
+            else:
+                canonical = norm.title()
+
+        retailer_map[norm] = canonical
+        newly_registered[norm] = canonical
+        if canonical in unmapped_pos:
+            unmapped_pos.remove(canonical)
+
+    updated_rules = dict(rules)
+    updated_rules["retailer_abbrev_map"] = retailer_map
+    if newly_registered:
+        save_governance_rules(config_path, updated_rules)
+
+    return updated_rules, newly_registered
+
+
 def profile_raw_tables(raw_dir: Path, expected_upc_len: int = 12) -> dict[str, Any]:
     """Return metadata-only schema and anomaly statistics without exposing raw rows."""
     pos = pd.read_csv(
@@ -63,7 +180,7 @@ def profile_raw_tables(raw_dir: Path, expected_upc_len: int = 12) -> dict[str, A
             "rows": int(len(pos)),
             "columns": pos.columns.tolist(),
             "total_dollar_sales": round(float(pos["Dollar_Sales"].sum()), 2),
-            "retailers": sorted(pos["Retailer"].dropna().unique().tolist()),
+            "retailers": sorted(pos["Retailer"].dropna().str.strip().unique().tolist()),
             "weeks": sorted(pos["Week_Ending"].dropna().unique().tolist()),
             "short_upc_rows": int((pos["UPC"].str.strip().str.len() < expected_upc_len).sum()),
         },
@@ -80,7 +197,9 @@ def profile_raw_tables(raw_dir: Path, expected_upc_len: int = 12) -> dict[str, A
             "rows": int(len(ship)),
             "columns": ship.columns.tolist(),
             "total_shipment_dollars": round(float(ship["Shipment_Dollars"].sum()), 2),
-            "distinct_retailer_abbrevs": sorted(ship["Retailer_Abbrev"].dropna().unique().tolist()),
+            "distinct_retailer_abbrevs": sorted(
+                ship["Retailer_Abbrev"].dropna().str.strip().str.upper().unique().tolist()
+            ),
             "short_upc_rows": ship_short_upc_rows,
         },
     }
@@ -124,7 +243,7 @@ def standardize_client_shipments(
     retailer_map: dict[str, str],
     expected_upc_len: int = 12,
 ) -> dict[str, Any]:
-    """Map messy retailer abbreviations to canonical names while preserving 12-digit UPCs."""
+    """Map retailer abbreviations to canonical names while preserving 12-digit UPCs."""
     df = pd.read_csv(raw_path, dtype={"SKU_ID": str, "UPC": str, "Retailer_Abbrev": str})
     df["Retailer_Abbrev"] = df["Retailer_Abbrev"].str.strip().str.upper()
 
@@ -292,11 +411,9 @@ def run_audited_duckdb_pipeline(
             ["Week_Ending", "Retailer", "Retailer_Abbrev", "SKU_ID", "UPC"],
         )
 
-        # Verify 12-digit UPC text preservation inside DuckDB SQL
+        # Ensure 12-digit UPCs are padded/preserved as VARCHAR inside SQL checks
         bad_upcs = int(
-            con.execute(
-                "SELECT COUNT(*) FROM pos_raw WHERE LENGTH(UPC) <> 12;"
-            ).fetchone()[0]
+            con.execute("SELECT COUNT(*) FROM pos_raw WHERE LENGTH(TRIM(UPC)) <> 12;").fetchone()[0]
         )
         if bad_upcs > 0:
             raise JoinAuditError(f"Found {bad_upcs} POS rows with non-12-digit UPC in DuckDB.")
@@ -322,7 +439,6 @@ def run_audited_duckdb_pipeline(
             right_dollar_col="Shipment_Dollars",
         )
 
-        # Enriched deduplicated shipments view so regional POS never double-counts shipments
         con.execute(
             """
             CREATE OR REPLACE TABLE shipments_enriched AS
@@ -332,14 +448,17 @@ def run_audited_duckdb_pipeline(
             """
         )
 
-        merged_df = con.execute("SELECT * FROM final_merged_pos ORDER BY Week_Ending, Retailer, Region, SKU_ID;").df()
-        merged_df["UPC"] = merged_df["UPC"].astype(str).str.zfill(12)
+        merged_df = con.execute(
+            "SELECT * FROM final_merged_pos ORDER BY Week_Ending, Retailer, Region, SKU_ID;"
+        ).df()
+        merged_df["UPC"] = merged_df["UPC"].astype(str).str.strip().str.zfill(12)
         actual_out_path = merged_out_path
         try:
             merged_df.to_csv(actual_out_path, index=False)
         except PermissionError:
-            # Windows viewers (e.g., Excel) lock open CSVs; write a non-blocking sibling file.
-            actual_out_path = merged_out_path.with_name(f"{merged_out_path.stem}_latest{merged_out_path.suffix}")
+            actual_out_path = merged_out_path.with_name(
+                f"{merged_out_path.stem}_latest{merged_out_path.suffix}"
+            )
             merged_df.to_csv(actual_out_path, index=False)
 
     return [asdict(audit_1), asdict(audit_2)], actual_out_path
@@ -358,6 +477,7 @@ def query_duckdb_bi(
                        SUM(Unit_Sales)::BIGINT AS total_pos_units,
                        MIN(Week_Ending) AS start_week,
                        MAX(Week_Ending) AS end_week,
+                       COUNT(DISTINCT Week_Ending)::BIGINT AS week_count,
                        COUNT(*)::BIGINT AS pos_rows
                 FROM final_merged_pos
             ),
@@ -367,7 +487,8 @@ def query_duckdb_bi(
                 FROM shipments_enriched
             )
             SELECT p.*, s.*,
-                   ROUND((p.total_pos_units * 100.0) / s.total_ship_units, 1) AS overall_sell_through_pct
+                   COALESCE(ROUND((p.total_pos_units * 100.0) / NULLIF(s.total_ship_units, 0), 1), 0.0)
+                       AS overall_sell_through_pct
             FROM pos_tot p CROSS JOIN ship_tot s;
         """,
         "retailer_sell_through": """
@@ -385,13 +506,16 @@ def query_duckdb_bi(
                 FROM shipments_enriched
                 GROUP BY Retailer
             )
-            SELECT p.Retailer, p.pos_dollars, p.pos_units,
-                   s.ship_dollars, s.ship_units,
-                   ROUND((p.pos_units * 100.0) / s.ship_units, 1) AS sell_through_pct,
-                   ROUND(p.pos_dollars / s.ship_dollars, 2) AS pos_to_ship_ratio
+            SELECT COALESCE(p.Retailer, s.Retailer) AS Retailer,
+                   COALESCE(p.pos_dollars, 0.0) AS pos_dollars,
+                   COALESCE(p.pos_units, 0)::BIGINT AS pos_units,
+                   COALESCE(s.ship_dollars, 0.0) AS ship_dollars,
+                   COALESCE(s.ship_units, 0)::BIGINT AS ship_units,
+                   COALESCE(ROUND((p.pos_units * 100.0) / NULLIF(s.ship_units, 0), 1), 0.0) AS sell_through_pct,
+                   COALESCE(ROUND(p.pos_dollars / NULLIF(s.ship_dollars, 0), 2), 0.0) AS pos_to_ship_ratio
             FROM pos_r p
-            JOIN ship_r s USING (Retailer)
-            ORDER BY p.pos_dollars DESC;
+            FULL OUTER JOIN ship_r s USING (Retailer)
+            ORDER BY pos_dollars DESC;
         """,
         "category_sell_through": """
             WITH pos_c AS (
@@ -408,13 +532,16 @@ def query_duckdb_bi(
                 FROM shipments_enriched
                 GROUP BY Category
             )
-            SELECT p.Category, p.pos_dollars, p.pos_units,
-                   s.ship_dollars, s.ship_units,
-                   ROUND((p.pos_units * 100.0) / s.ship_units, 1) AS sell_through_pct,
-                   ROUND(p.pos_dollars / s.ship_dollars, 2) AS pos_to_ship_ratio
+            SELECT COALESCE(p.Category, s.Category) AS Category,
+                   COALESCE(p.pos_dollars, 0.0) AS pos_dollars,
+                   COALESCE(p.pos_units, 0)::BIGINT AS pos_units,
+                   COALESCE(s.ship_dollars, 0.0) AS ship_dollars,
+                   COALESCE(s.ship_units, 0)::BIGINT AS ship_units,
+                   COALESCE(ROUND((p.pos_units * 100.0) / NULLIF(s.ship_units, 0), 1), 0.0) AS sell_through_pct,
+                   COALESCE(ROUND(p.pos_dollars / NULLIF(s.ship_dollars, 0), 2), 0.0) AS pos_to_ship_ratio
             FROM pos_c p
-            JOIN ship_c s USING (Category)
-            ORDER BY p.pos_dollars DESC;
+            FULL OUTER JOIN ship_c s USING (Category)
+            ORDER BY pos_dollars DESC;
         """,
         "promo_lift": """
             SELECT Promo_Flag,
@@ -423,7 +550,7 @@ def query_duckdb_bi(
                    SUM(Unit_Sales)::BIGINT AS total_pos_units,
                    ROUND(AVG(Dollar_Sales), 2) AS avg_dollars_per_obs,
                    ROUND(AVG(Unit_Sales), 1) AS avg_units_per_obs,
-                   ROUND(SUM(Dollar_Sales) / SUM(Unit_Sales), 2) AS avg_retail_price,
+                   COALESCE(ROUND(SUM(Dollar_Sales) / NULLIF(SUM(Unit_Sales), 0), 2), 0.0) AS avg_retail_price,
                    ROUND(AVG(TDPs), 1) AS avg_tdps
             FROM final_merged_pos
             GROUP BY Promo_Flag
@@ -432,7 +559,12 @@ def query_duckdb_bi(
         "sku_h2_vs_h1_movers": """
             WITH wk_bounds AS (
                 SELECT Week_Ending,
-                       CASE WHEN ROW_NUMBER() OVER (ORDER BY Week_Ending) <= 2 THEN 'H1' ELSE 'H2' END AS half
+                       CASE
+                           WHEN ROW_NUMBER() OVER (ORDER BY Week_Ending)
+                                <= GREATEST(1, CAST(FLOOR(COUNT(*) OVER () / 2.0) AS INTEGER))
+                           THEN 'H1'
+                           ELSE 'H2'
+                       END AS half
                 FROM (SELECT DISTINCT Week_Ending FROM final_merged_pos)
             )
             SELECT f.SKU_ID,
@@ -446,12 +578,15 @@ def query_duckdb_bi(
                        - SUM(CASE WHEN w.half = 'H1' THEN f.Dollar_Sales ELSE 0 END),
                        2
                    ) AS h2_vs_h1_dollars,
-                   ROUND(
-                       (
-                           (SUM(CASE WHEN w.half = 'H2' THEN f.Dollar_Sales ELSE 0 END)
-                            / NULLIF(SUM(CASE WHEN w.half = 'H1' THEN f.Dollar_Sales ELSE 0 END), 0)) - 1
-                       ) * 100.0,
-                       1
+                   COALESCE(
+                       ROUND(
+                           (
+                               (SUM(CASE WHEN w.half = 'H2' THEN f.Dollar_Sales ELSE 0 END)
+                                / NULLIF(SUM(CASE WHEN w.half = 'H1' THEN f.Dollar_Sales ELSE 0 END), 0)) - 1
+                           ) * 100.0,
+                           1
+                       ),
+                       0.0
                    ) AS h2_vs_h1_pct
             FROM final_merged_pos f
             JOIN wk_bounds w USING (Week_Ending)
@@ -461,7 +596,12 @@ def query_duckdb_bi(
         "sku_retailer_half_drilldown": """
             WITH wk_bounds AS (
                 SELECT Week_Ending,
-                       CASE WHEN ROW_NUMBER() OVER (ORDER BY Week_Ending) <= 2 THEN 'H1' ELSE 'H2' END AS half
+                       CASE
+                           WHEN ROW_NUMBER() OVER (ORDER BY Week_Ending)
+                                <= GREATEST(1, CAST(FLOOR(COUNT(*) OVER () / 2.0) AS INTEGER))
+                           THEN 'H1'
+                           ELSE 'H2'
+                       END AS half
                 FROM (SELECT DISTINCT Week_Ending FROM final_merged_pos)
             )
             SELECT f.SKU_ID,

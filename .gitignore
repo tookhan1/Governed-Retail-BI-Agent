@@ -8,7 +8,11 @@ __pycache__/
 .env
 *.key
 
-# Binary database & temporary output artifacts (regenerated at runtime)
+# Binary database, temporary outputs & Office lock files
 *.duckdb
 *.duckdb.wal
 *_latest.csv
+*_latest.pptx
+*_latest.xlsx
+~$*.pptx
+~$*.xlsx

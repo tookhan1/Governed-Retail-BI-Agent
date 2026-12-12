@@ -1,114 +1,126 @@
-# Governed Agentic CPG Retail BI & SQL Audit Pipeline
+# Governed Retail BI Agent (`governed-retail-bi-agent`)
 
-A **100% synthetic** CPG retail reporting and Business Intelligence workflow combining **LLM tool-calling** with **deterministic Python + DuckDB SQL guardrails**. Designed to demonstrate how AI agents can automate data triage, self-heal join faults, and generate QBR executive briefs **without risking financial hallucinations or row fan-out inflation**.
+A **100% synthetic**, multi-agent CPG retail Business Intelligence workflow built with **Python, DuckDB SQL, `python-pptx`, and `openpyxl`**. It pairs **LLM tool-calling** with **deterministic SQL/schema guardrails** to turn raw POS, product master, and shipment CSVs into audited, client-ready **PowerPoint (`.pptx`)**, **Excel (`.xlsx`)**, and **Markdown (`.md`)** QBR deliverables—with zero unverified AI claims and zero row fan-out inflation.
 
-> **Data Privacy Notice:** All datasets in `raw_data/` are **100% synthetic** (generated locally via `generate_dummy_data.py`). No real company, client, retailer, or proprietary POS data is used anywhere in this repository.
+> **Data Privacy Notice:** All datasets in `raw_data/` and `sample_publix_dropin/` are **100% synthetic**. No real company, client, retailer, or proprietary POS data is used anywhere in this repository.
 
 ---
 
-## Architecture
+## 4-Agent Architecture
 
 ```text
 raw_data/ (immutable CSVs)
-  ├── pos_weekly_sales.csv     (500 POS rows, $1,762,681.87)
-  ├── product_master.csv       (16 rows: 3 stripped UPCs + 1 duplicate SKU)
-  └── client_shipments.csv     (169 rows, messy retailer codes: WMT/TGT/KR)
+  ├── pos_weekly_sales.csv
+  ├── product_master.csv
+  └── client_shipments.csv
          │
-         ▼  [Stage 1: Metadata Triage Agent — schema/stats only, zero raw rows]
-   clean_data/
+         ▼  [Agent 1: TriageAgent — src/agents/triage_agent.py]
+         │   • Validates CSV schema contracts (halts cleanly on missing columns)
+         │   • Profiles metadata only (zero raw rows sent to LLM)
+         │   • Auto-detects new retailers (e.g., PUBLX → Publix) & updates configs/
+         │   • Pads 12-digit UPCs & standardizes shipments into clean_data/
          │
-         ▼  [Stage 2: Self-Healing DuckDB SQL Audit Loop]
-         │   • Enforces 12-digit UPCs as VARCHAR strings
-         │   • Logs pre/post row counts & Dollar_Sales on every LEFT JOIN
-         │   • Rejects duplicate-key fan-out & auto-remediates on retry
-         ▼
-   outputs/final_merged_pos.csv  (500 rows | $1,762,681.87 | delta = 0)
+         ▼  (JSON Handoff: TriageHandoff)
          │
-         ▼  [Stage 3: QBR Analyst Agent + Claim Verifier]
-         │   • Runs whitelisted DuckDB BI queries (Retailer, Category, Promo, SKU H2 vs H1)
-         │   • Drills down into top/bottom SKU anomalies
-         │   • Verifies every cited metric against SQL evidence before publishing
-         ▼
-   outputs/qbr_summary.md  +  logs/agent_run_audit.json
+         ▼  [Agent 2: AuditAgent — src/agents/audit_agent.py]
+         │   • Loads tables into DuckDB SQL with UPC locked as VARCHAR text
+         │   • Runs SQL LEFT JOINs with pre/post row & Dollar_Sales parity checks
+         │   • Self-heals duplicate-key fan-out faults on retry (--simulate-fault)
+         │
+         ▼  (JSON Handoff: AuditHandoff)
+         │
+         ▼  [Agent 3: AnalystAgent — src/agents/analyst_agent.py]
+         │   • Runs parameterized DuckDB BI queries (Retailer, Category, Promo, SKUs)
+         │   • Drills down into top growth & underperforming SKU anomalies
+         │   • Runs verify_claims_against_evidence() on all narrative numbers
+         │   • Writes outputs/qbr_summary.md
+         │
+         ▼  (JSON Handoff: AnalystHandoff)
+         │
+         ▼  [Agent 4: DeliverableAgent — src/agents/deliverable_agent.py]
+             • Builds 4-slide executive deck → outputs/qbr_presentation.pptx
+             • Builds 4-tab formatted workbook → outputs/qbr_workbook.xlsx
+               (12-digit UPC column explicitly locked as '@' Text format)
 ```
 
 ---
 
-## Key Engineering & Governance Features
+## Non-Technical Quick Start (Windows 1-Click)
 
-1. **Privacy-Preserving Metadata Triage (`src/agents/pipeline_agent.py`):** The agent inspects schema profiles, UPC string lengths, and duplicate key counts—never raw transaction rows—to select cleaning tool calls (`clean_product_master`, `standardize_client_shipments`).
-2. **12-Digit UPC Text Preservation:** UPCs are enforced as text (`dtype={"UPC": str}` in pandas and `VARCHAR` in DuckDB SQL) end-to-end so leading zeros are never stripped.
-3. **Self-Healing SQL Join Guardrails (`src/tools/data_tools.py`):** Every join executes in DuckDB with pre/post `COUNT(*)` and `SUM(Dollar_Sales)` checks. Passing `--simulate-fault` demonstrates the SQL guardrail catching a duplicate-key fan-out error, triggering automatic deduplication, and reconciling at `$1,762,681.87` (`delta = $0.00`).
-4. **Anti-Hallucination Claim Verifier (`verify_claims_against_evidence`):** Parses every dollar amount and percentage in the generated QBR narrative and confirms it exists in the DuckDB SQL query outputs.
-5. **Dual-Mode Execution (`src/llm_client.py`):** Runs out of the box in **offline deterministic policy mode** (`--mode offline` / default when no API key is set) or with live **Gemini function-calling** when `GEMINI_API_KEY` is configured.
+No coding or terminal experience required:
+1. Click **Code → Download ZIP** on GitHub and extract the folder (or open your local project folder).
+2. *(Optional)* Drop your own synthetic replacement CSVs (`pos_weekly_sales.csv`, `product_master.csv`, `client_shipments.csv`) into `raw_data/`.
+3. Double-click **`run.bat`**.
+   - On first run, `run.bat` automatically creates `.venv` and installs all required libraries from `requirements.txt`.
+   - When finished, it automatically opens the **`outputs/`** folder containing:
+     - `qbr_presentation.pptx` (4-slide executive QBR deck)
+     - `qbr_workbook.xlsx` (4-tab formatted Excel workbook with text-locked UPCs)
+     - `qbr_summary.md` (auditable Markdown brief)
+
+*(If any CSV has a missing or misnamed column, the Data Contract Gate stops cleanly and tells you exactly which column is missing vs. found.)*
 
 ---
 
-## Quick Start
+## Testing the Publix Drop-In Kit (`sample_publix_dropin/`)
 
-### 1. Create a virtual environment and install dependencies
+To verify how the agents adapt dynamically to a **brand-new retailer** (`Publix` / `PUBLX`) without any code edits:
+1. Copy the 3 CSVs from `sample_publix_dropin/` into `raw_data/` (back up the original `raw_data/` files first, or regenerate them later with `generate_dummy_data.py`).
+2. Double-click `run.bat` (or run `.\.venv\Scripts\python.exe run_agentic_pipeline.py`).
+3. `TriageAgent` automatically detects `PUBLX → Publix`, registers it in `configs/retailer_rules.json`, logs `"newly_registered_retailers"` in `logs/agent_run_audit.json` for human review, and generates the updated Publix QBR deck and Excel workbook.
+
+---
+
+## Developer CLI Quick Start
+
+### 1. Set up virtual environment and install dependencies
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-### 2. (Optional) Regenerate the synthetic raw data
+### 2. Run the 4-Agent Pipeline
 ```powershell
-.\.venv\Scripts\python.exe generate_dummy_data.py
-```
-
-### 3. Run the Agentic BI Pipeline
-```powershell
-# Standard run (offline policy mode by default; uses Gemini if GEMINI_API_KEY is set)
+# Standard run (offline policy mode by default; uses Gemini when GEMINI_API_KEY is set)
 .\.venv\Scripts\python.exe run_agentic_pipeline.py
 
-# Demonstrate self-healing SQL join recovery
+# Demonstrate self-healing SQL join recovery on duplicate-key fan-out
 .\.venv\Scripts\python.exe run_agentic_pipeline.py --simulate-fault
+
+# Force live Gemini function-calling (requires $env:GEMINI_API_KEY)
+.\.venv\Scripts\python.exe run_agentic_pipeline.py --mode gemini
 ```
 
-### 4. Run the Automated Test Suite
+### 3. Run the Automated Test Suite (CI Runs on Every Push to `main`)
 ```powershell
-.\.venv\Scripts\python.exe -m pytest -v
+.\.venv\Scripts\pytest.exe -v
 ```
 
----
-
-## Sample Output
-
-- **QBR Executive Brief:** [outputs/qbr_summary.md](outputs/qbr_summary.md)
-- **Structured Agent Audit Trace:** [logs/agent_run_audit.json](logs/agent_run_audit.json)
-
-```text
-=== AGENTIC BI PIPELINE COMPLETE ===
-Provider / Mode : local-policy (gemini-2.5-flash)
-Elapsed Time    : 0.365s
-Self-Healed     : True
-[PASS] SQL Join 1: pos_raw + product_master_clean | Rows: 500 -> 500 (delta +0) | Dollars: $1,762,681.87 -> $1,762,681.87 (delta $+0.00)
-[PASS] SQL Join 2: pos_with_master + client_shipments_clean | Rows: 500 -> 500 (delta +0) | Dollars: $1,762,681.87 -> $1,762,681.87 (delta $+0.00)
-Claim Verifier  : passed=True (31 claims verified)
-```
+### 4. Publish Verified Changes to GitHub
+Run **`publish.bat`** (runs `pytest -v`, shows `git status`, and pauses for your confirmation before running `git add`, `git commit`, and `git push`).
 
 ---
 
 ## Repository Layout
 
 ```text
-├── configs/
-│   └── retailer_rules.json        # Externalized retailer code map & UPC rules
+├── .github/workflows/test.yml     # GitHub Actions CI (Ubuntu + Python 3.11 + pytest)
+├── configs/retailer_rules.json    # Externalized retailer code map & UPC rules
+├── sample_publix_dropin/          # Drop-in synthetic test kit featuring Publix / PUBLX
 ├── src/
-│   ├── llm_client.py              # Dual-mode Gemini REST + local policy tool-calling client
+│   ├── llm_client.py              # Dual-mode Gemini REST + offline policy tool-calling client
 │   ├── agents/
-│   │   └── pipeline_agent.py      # Triage, self-healing loop, QBR analyst & claim verifier
+│   │   ├── handoffs.py            # Typed JSON handoff contracts between agents
+│   │   ├── triage_agent.py        # Agent 1: Schema contract, metadata triage, retailer detection
+│   │   ├── audit_agent.py         # Agent 2: DuckDB SQL joins & self-healing recovery
+│   │   ├── analyst_agent.py       # Agent 3: SQL BI analytics, claim verifier & Markdown brief
+│   │   ├── deliverable_agent.py   # Agent 4: PowerPoint (.pptx) & Excel (.xlsx) builder
+│   │   └── orchestrator.py        # Coordinates all 4 agents & writes JSON audit log
 │   └── tools/
-│       └── data_tools.py          # Pandas cleaners, DuckDB SQL join audits & BI queries
-├── tests/
-│   └── test_agentic_pipeline.py   # Pytest data-contract & self-healing tests
-├── raw_data/                      # Synthetic immutable source CSVs
-├── clean_data/                    # Standardized staging CSVs
-├── outputs/                       # Merged POS CSV & QBR markdown brief
-├── logs/                          # JSON trace of every agent decision & SQL audit
-├── generate_dummy_data.py         # Synthetic CPG dataset generator
-├── clean_and_report.py            # Standalone deterministic pandas baseline
-├── run_agentic_pipeline.py        # Main agentic CLI entry point
+│       └── data_tools.py          # Schema checks, pandas cleaners, DuckDB SQL audit & queries
+├── tests/test_agentic_pipeline.py # Pytest suite (contracts, Publix drop-in, Office & UPC tests)
+├── run.bat                        # 1-click coworker launcher (auto-setup + run + open outputs)
+├── publish.bat                    # Human-gated test & GitHub push helper
+├── run_agentic_pipeline.py        # CLI entry point
+├── generate_dummy_data.py         # Synthetic default raw_data/ generator
 └── requirements.txt
 ```

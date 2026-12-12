@@ -1,8 +1,9 @@
 {
-  "timestamp_utc": "2026-12-11T22:25:14.033541+00:00",
-  "elapsed_seconds": 0.283,
+  "timestamp_utc": "2026-12-11T23:57:17.718387+00:00",
+  "elapsed_seconds": 0.406,
   "provider": "local-policy",
   "model": "gemini-2.5-flash",
+  "newly_registered_retailers": {},
   "self_healed": false,
   "join_audits": [
     {
@@ -41,13 +42,209 @@
     }
   ],
   "claim_verification": {
-    "total_numeric_claims_checked": 31,
+    "total_numeric_claims_checked": 27,
     "unverified_claims": [],
     "passed": true
   },
+  "deliverables": {
+    "qbr_summary_md": "outputs\\qbr_summary.md",
+    "qbr_presentation_pptx": "outputs\\qbr_presentation.pptx",
+    "qbr_workbook_xlsx": "outputs\\qbr_workbook.xlsx",
+    "merged_pos_csv": "outputs\\final_merged_pos.csv"
+  },
+  "handoffs": {
+    "triage_to_audit": {
+      "schemas_validated": {
+        "pos_weekly_sales.csv": [
+          "Week_Ending",
+          "Retailer",
+          "Region",
+          "SKU_ID",
+          "UPC",
+          "Dollar_Sales",
+          "Unit_Sales",
+          "TDPs",
+          "Promo_Flag"
+        ],
+        "product_master.csv": [
+          "SKU_ID",
+          "UPC",
+          "Product_Description",
+          "Category",
+          "Brand",
+          "Base_Price"
+        ],
+        "client_shipments.csv": [
+          "Week_Ending",
+          "Retailer_Abbrev",
+          "SKU_ID",
+          "UPC",
+          "Shipped_Cases",
+          "Shipped_Units",
+          "Shipment_Dollars"
+        ]
+      },
+      "profile": {
+        "pos_weekly_sales": {
+          "rows": 500,
+          "columns": [
+            "Week_Ending",
+            "Retailer",
+            "Region",
+            "SKU_ID",
+            "UPC",
+            "Dollar_Sales",
+            "Unit_Sales",
+            "TDPs",
+            "Promo_Flag"
+          ],
+          "total_dollar_sales": 1762681.87,
+          "retailers": [
+            "Kroger",
+            "Target",
+            "Walmart"
+          ],
+          "weeks": [
+            "2026-11-07",
+            "2026-11-14",
+            "2026-11-21",
+            "2026-11-28"
+          ],
+          "short_upc_rows": 0
+        },
+        "product_master": {
+          "rows": 16,
+          "columns": [
+            "SKU_ID",
+            "UPC",
+            "Product_Description",
+            "Category",
+            "Brand",
+            "Base_Price"
+          ],
+          "unique_sku_ids": 15,
+          "duplicate_sku_ids": [
+            "SKU-1005"
+          ],
+          "duplicate_row_count": 1,
+          "short_upc_count": 3,
+          "short_upc_skus": [
+            "SKU-1001",
+            "SKU-1002",
+            "SKU-1003"
+          ]
+        },
+        "client_shipments": {
+          "rows": 169,
+          "columns": [
+            "Week_Ending",
+            "Retailer_Abbrev",
+            "SKU_ID",
+            "UPC",
+            "Shipped_Cases",
+            "Shipped_Units",
+            "Shipment_Dollars"
+          ],
+          "total_shipment_dollars": 822434.03,
+          "distinct_retailer_abbrevs": [
+            "KR",
+            "TGT",
+            "WMT"
+          ],
+          "short_upc_rows": 0
+        }
+      },
+      "newly_registered_retailers": {},
+      "cleaning_results": {
+        "product_master": {
+          "raw_rows": 16,
+          "clean_rows": 15,
+          "padded_upc_skus": [
+            "SKU-1001",
+            "SKU-1002",
+            "SKU-1003"
+          ],
+          "dropped_duplicate_skus": [
+            "SKU-1005"
+          ],
+          "deduplicated": true,
+          "output_path": "clean_data\\product_master_clean.csv"
+        },
+        "client_shipments": {
+          "rows": 169,
+          "mapped_retailers": [
+            "Kroger",
+            "Target",
+            "Walmart"
+          ],
+          "total_shipment_dollars": 822434.03,
+          "output_path": "clean_data\\client_shipments_clean.csv"
+        }
+      },
+      "pos_raw_path": "raw_data\\pos_weekly_sales.csv",
+      "master_clean_path": "clean_data\\product_master_clean.csv",
+      "shipments_clean_path": "clean_data\\client_shipments_clean.csv"
+    },
+    "audit_to_analyst": {
+      "join_audits": [
+        {
+          "step": "SQL Join 1: pos_raw + product_master_clean",
+          "join_keys": [
+            "SKU_ID"
+          ],
+          "before_left_rows": 500,
+          "before_left_dollars": 1762681.87,
+          "before_right_rows": 15,
+          "right_duplicate_keys": 0,
+          "before_right_dollars": null,
+          "after_rows": 500,
+          "after_dollars": 1762681.87,
+          "row_delta": 0,
+          "dollar_delta": 0.0,
+          "status": "PASSED"
+        },
+        {
+          "step": "SQL Join 2: pos_with_master + client_shipments_clean",
+          "join_keys": [
+            "Week_Ending",
+            "Retailer",
+            "SKU_ID"
+          ],
+          "before_left_rows": 500,
+          "before_left_dollars": 1762681.87,
+          "before_right_rows": 169,
+          "right_duplicate_keys": 0,
+          "before_right_dollars": 822434.03,
+          "after_rows": 500,
+          "after_dollars": 1762681.87,
+          "row_delta": 0,
+          "dollar_delta": 0.0,
+          "status": "PASSED"
+        }
+      ],
+      "self_healed": false,
+      "db_path": "outputs\\cpg_bi.duckdb",
+      "merged_pos_path": "outputs\\final_merged_pos.csv"
+    },
+    "deliverable": {
+      "pptx_path": "outputs\\qbr_presentation.pptx",
+      "xlsx_path": "outputs\\qbr_workbook.xlsx"
+    }
+  },
   "trace": [
     {
-      "stage": "Stage 1: Triage",
+      "stage": "Agent 1 (TriageAgent)",
+      "action": "validate_raw_schemas",
+      "detail": {
+        "validated_files": [
+          "pos_weekly_sales.csv",
+          "product_master.csv",
+          "client_shipments.csv"
+        ]
+      }
+    },
+    {
+      "stage": "Agent 1 (TriageAgent)",
       "action": "profile_raw_tables",
       "detail": {
         "pos_weekly_sales": {
@@ -121,7 +318,7 @@
       }
     },
     {
-      "stage": "Stage 1: Triage",
+      "stage": "Agent 1 (TriageAgent)",
       "action": "planned_tool_calls",
       "detail": {
         "calls": [
@@ -142,7 +339,7 @@
       }
     },
     {
-      "stage": "Stage 1: Execute",
+      "stage": "Agent 1 (TriageAgent)",
       "action": "clean_product_master",
       "detail": {
         "raw_rows": 16,
@@ -160,7 +357,7 @@
       }
     },
     {
-      "stage": "Stage 1: Execute",
+      "stage": "Agent 1 (TriageAgent)",
       "action": "standardize_client_shipments",
       "detail": {
         "rows": 169,
@@ -174,8 +371,8 @@
       }
     },
     {
-      "stage": "Stage 2: SQL Audit",
-      "action": "attempt_1_passed",
+      "stage": "Agent 2 (AuditAgent)",
+      "action": "sql_audit_attempt_1_passed",
       "detail": {
         "audits": [
           {
@@ -216,7 +413,7 @@
       }
     },
     {
-      "stage": "Stage 3: QBR Analyst",
+      "stage": "Agent 3 (AnalystAgent)",
       "action": "duckdb_sql_investigations",
       "detail": {
         "investigated_skus": [
@@ -227,12 +424,20 @@
       }
     },
     {
-      "stage": "Stage 3: Claim Verifier",
+      "stage": "Agent 3 (AnalystAgent)",
       "action": "verify_claims_against_evidence",
       "detail": {
-        "total_numeric_claims_checked": 31,
+        "total_numeric_claims_checked": 27,
         "unverified_claims": [],
         "passed": true
+      }
+    },
+    {
+      "stage": "Agent 4 (DeliverableAgent)",
+      "action": "build_office_deliverables",
+      "detail": {
+        "pptx_path": "outputs\\qbr_presentation.pptx",
+        "xlsx_path": "outputs\\qbr_workbook.xlsx"
       }
     }
   ]

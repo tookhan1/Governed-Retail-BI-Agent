@@ -1,16 +1,18 @@
-"""CLI entry point for the governed Agentic CPG Retail BI & SQL Audit Pipeline."""
+"""CLI entry point for the 4-Agent Governed CPG Retail BI & SQL Audit Pipeline."""
 
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
-from src.agents.pipeline_agent import AgenticBIPipeline
+from src.agents.orchestrator import AgenticBIOrchestrator
+from src.tools.data_tools import SchemaContractError
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run the governed Python/DuckDB agentic CPG BI pipeline."
+        description="Run the 4-agent Python/DuckDB CPG BI pipeline and build Office deliverables."
     )
     parser.add_argument(
         "--mode",
@@ -21,20 +23,28 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--simulate-fault",
         action="store_true",
-        help="Skip initial SKU deduplication to demonstrate the self-healing SQL audit loop.",
+        help="Skip initial SKU deduplication to demonstrate self-healing SQL join recovery.",
     )
     return parser.parse_args()
 
 
 def main() -> None:
     args = parse_args()
-    pipeline = AgenticBIPipeline(base_dir=Path("."), mode=args.mode)
-    result = pipeline.run(simulate_fault=args.simulate_fault)
+    orchestrator = AgenticBIOrchestrator(base_dir=Path("."), mode=args.mode)
 
-    print("=== AGENTIC BI PIPELINE COMPLETE ===")
+    try:
+        result = orchestrator.run(simulate_fault=args.simulate_fault)
+    except SchemaContractError as exc:
+        print("\n[DATA CONTRACT HALTED]")
+        print(str(exc))
+        sys.exit(1)
+
+    print("=== 4-AGENT BI PIPELINE COMPLETE ===")
     print(f"Provider / Mode : {result.provider} ({result.model})")
     print(f"Elapsed Time    : {result.elapsed_seconds:.3f}s")
     print(f"Self-Healed     : {result.self_healed}")
+    if result.newly_registered_retailers:
+        print(f"New Retailers   : {result.newly_registered_retailers} (saved to configs/retailer_rules.json)")
     for audit in result.join_audits:
         print(
             f"[PASS] {audit['step']} | "
@@ -46,7 +56,10 @@ def main() -> None:
         f"Claim Verifier  : passed={result.claim_verification['passed']} "
         f"({result.claim_verification['total_numeric_claims_checked']} claims verified)"
     )
-    print(f"QBR Brief       : {result.qbr_path}")
+    print(f"Markdown Brief  : {result.qbr_path}")
+    print(f"PowerPoint Deck : {result.pptx_path}")
+    print(f"Excel Workbook  : {result.xlsx_path}")
+    print(f"Merged POS CSV  : {result.merged_pos_path}")
     print(f"Audit Log       : {result.audit_log_path}")
 
 

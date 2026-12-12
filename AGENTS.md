@@ -35,3 +35,6 @@ All agents, scripts, and workflows operating in this workspace **must** adhere s
   4. **Privacy & Security**
   5. **Containerization**
 - Include plain-English explanations of **2 key lines of code** from the work using **spreadsheet or BI analogies** (e.g., Excel formulas, `XLOOKUP`/`VLOOKUP`, Power Query steps, or PivotTables).
+
+## 6. GitHub Push Reminder
+- Whenever you modify code and `pytest` passes, automatically remind the user to push their verified changes to GitHub and display the exact `git add`, `git commit`, and `git push` commands.
