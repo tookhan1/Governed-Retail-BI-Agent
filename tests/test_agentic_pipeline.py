@@ -124,28 +124,28 @@ def test_schema_contract_error_reports_missing_vs_found_columns(tmp_path: Path) 
     assert "Found column(s):" in msg
 
 
-def test_publix_dropin_registers_dynamically_and_reconciles(tmp_path: Path) -> None:
-    """Verify sample_publix_dropin/ (Publix / PUBLX) runs dynamically without manual edits."""
-    workspace = _copy_workspace(tmp_path, "sample_publix_dropin")
+def test_aldi_dropin_registers_dynamically_and_reconciles(tmp_path: Path) -> None:
+    """Verify sample_aldi_dropin/ (Aldi / ALDI) runs dynamically without manual edits."""
+    workspace = _copy_workspace(tmp_path, "sample_aldi_dropin")
 
     result = AgenticBIOrchestrator(base_dir=workspace, mode="offline").run()
 
-    assert result.newly_registered_retailers == {"PUBLX": "Publix"}
+    assert result.newly_registered_retailers == {"ALDI": "Aldi"}
     assert all(
         a["status"] == "PASSED" and a["row_delta"] == 0 and a["dollar_delta"] == 0.0
         for a in result.join_audits
     )
 
     updated_rules = load_governance_rules(workspace / "configs" / "retailer_rules.json")
-    assert updated_rules["retailer_abbrev_map"]["PUBLX"] == "Publix"
+    assert updated_rules["retailer_abbrev_map"]["ALDI"] == "Aldi"
 
     audit_log = json.loads(Path(result.audit_log_path).read_text(encoding="utf-8"))
-    assert audit_log["newly_registered_retailers"] == {"PUBLX": "Publix"}
-    assert "Publix" in Path(result.qbr_path).read_text(encoding="utf-8")
+    assert audit_log["newly_registered_retailers"] == {"ALDI": "Aldi"}
+    assert "Aldi" in Path(result.qbr_path).read_text(encoding="utf-8")
 
 
 def test_office_deliverables_and_excel_upc_text_format(tmp_path: Path) -> None:
-    """Verify PPTX (4 slides) and XLSX (4 tabs + '@' UPC text cells) generate accurately."""
+    """Verify PPTX (6 slides) and XLSX (4 tabs + '@' UPC text cells) generate accurately."""
     workspace = _copy_workspace(tmp_path, "raw_data")
 
     result = AgenticBIOrchestrator(base_dir=workspace, mode="offline").run()
@@ -156,7 +156,7 @@ def test_office_deliverables_and_excel_upc_text_format(tmp_path: Path) -> None:
     assert xlsx_path.exists()
 
     prs = Presentation(str(pptx_path))
-    assert len(prs.slides) == 4
+    assert len(prs.slides) == 6
 
     wb = openpyxl.load_workbook(str(xlsx_path))
     assert wb.sheetnames == [

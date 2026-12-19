@@ -52,7 +52,7 @@ class TriageAgent:
         profile = profile_raw_tables(self.raw_dir, expected_upc_len=expected_upc_len)
         self._log("profile_raw_tables", profile)
 
-        # Dynamically detect and register any unmapped retailer codes (e.g., PUBLX -> Publix)
+        # Dynamically detect and register any unmapped retailer codes (e.g., ALDI -> Aldi)
         rules, newly_registered = detect_and_register_retailers(
             pos_retailers=profile["pos_weekly_sales"]["retailers"],
             shipment_abbrevs=profile["client_shipments"]["distinct_retailer_abbrevs"],

@@ -556,6 +556,46 @@ def query_duckdb_bi(
             GROUP BY Promo_Flag
             ORDER BY Promo_Flag;
         """,
+        "category_promo_tdp": """
+            WITH by_cat_promo AS (
+                SELECT Category,
+                       Promo_Flag,
+                       COUNT(*)::BIGINT AS obs,
+                       AVG(Dollar_Sales) AS avg_dollars,
+                       AVG(Unit_Sales) AS avg_units,
+                       AVG(TDPs) AS avg_tdps
+                FROM final_merged_pos
+                GROUP BY Category, Promo_Flag
+            )
+            SELECT Category,
+                   ROUND(COALESCE(MAX(CASE WHEN Promo_Flag = 'Y' THEN avg_dollars END), 0.0), 2) AS promo_avg_dollars,
+                   ROUND(COALESCE(MAX(CASE WHEN Promo_Flag = 'N' THEN avg_dollars END), 0.0), 2) AS non_promo_avg_dollars,
+                   ROUND(COALESCE(MAX(CASE WHEN Promo_Flag = 'Y' THEN avg_units END), 0.0), 1) AS promo_avg_units,
+                   ROUND(COALESCE(MAX(CASE WHEN Promo_Flag = 'N' THEN avg_units END), 0.0), 1) AS non_promo_avg_units,
+                   COALESCE(
+                       ROUND(
+                           ((MAX(CASE WHEN Promo_Flag = 'Y' THEN avg_units END)
+                             / NULLIF(MAX(CASE WHEN Promo_Flag = 'N' THEN avg_units END), 0)) - 1) * 100.0,
+                           1
+                       ),
+                       0.0
+                   ) AS unit_lift_pct,
+                   ROUND(COALESCE(MAX(CASE WHEN Promo_Flag = 'Y' THEN avg_tdps END), 0.0), 1) AS promo_avg_tdps,
+                   ROUND(COALESCE(MAX(CASE WHEN Promo_Flag = 'N' THEN avg_tdps END), 0.0), 1) AS non_promo_avg_tdps,
+                   COALESCE(
+                       ROUND(
+                           ((MAX(CASE WHEN Promo_Flag = 'Y' THEN avg_tdps END)
+                             / NULLIF(MAX(CASE WHEN Promo_Flag = 'N' THEN avg_tdps END), 0)) - 1) * 100.0,
+                           1
+                       ),
+                       0.0
+                   ) AS tdp_lift_pct,
+                   ROUND(COALESCE(MAX(CASE WHEN Promo_Flag = 'Y' THEN avg_tdps END), 0.0)
+                         + COALESCE(MAX(CASE WHEN Promo_Flag = 'N' THEN avg_tdps END), 0.0), 1) AS _tdp_sort
+            FROM by_cat_promo
+            GROUP BY Category
+            ORDER BY unit_lift_pct DESC, Category;
+        """,
         "sku_h2_vs_h1_movers": """
             WITH wk_bounds AS (
                 SELECT Week_Ending,

@@ -2,7 +2,7 @@
 
 A **100% synthetic**, multi-agent CPG retail Business Intelligence workflow built with **Python, DuckDB SQL, `python-pptx`, and `openpyxl`**. It pairs **LLM tool-calling** with **deterministic SQL/schema guardrails** to turn raw POS, product master, and shipment CSVs into audited, client-ready **PowerPoint (`.pptx`)**, **Excel (`.xlsx`)**, and **Markdown (`.md`)** QBR deliverables—with zero unverified AI claims and zero row fan-out inflation.
 
-> **Data Privacy Notice:** All datasets in `raw_data/` and `sample_publix_dropin/` are **100% synthetic**. No real company, client, retailer, or proprietary POS data is used anywhere in this repository.
+> **Data Privacy Notice:** All datasets in `raw_data/` and `sample_aldi_dropin/` are **100% synthetic**. No real company, client, retailer, or proprietary POS data is used anywhere in this repository.
 
 ---
 
@@ -17,7 +17,7 @@ raw_data/ (immutable CSVs)
          ▼  [Agent 1: TriageAgent — src/agents/triage_agent.py]
          │   • Validates CSV schema contracts (halts cleanly on missing columns)
          │   • Profiles metadata only (zero raw rows sent to LLM)
-         │   • Auto-detects new retailers (e.g., PUBLX → Publix) & updates configs/
+         │   • Auto-detects new retailers (e.g., ALDI → Aldi) & updates configs/
          │   • Pads 12-digit UPCs & standardizes shipments into clean_data/
          │
          ▼  (JSON Handoff: TriageHandoff)
@@ -38,7 +38,7 @@ raw_data/ (immutable CSVs)
          ▼  (JSON Handoff: AnalystHandoff)
          │
          ▼  [Agent 4: DeliverableAgent — src/agents/deliverable_agent.py]
-             • Builds 4-slide executive deck → outputs/qbr_presentation.pptx
+             • Builds 6-slide executive deck → outputs/qbr_presentation.pptx
              • Builds 4-tab formatted workbook → outputs/qbr_workbook.xlsx
                (12-digit UPC column explicitly locked as '@' Text format)
 ```
@@ -53,7 +53,7 @@ No coding or terminal experience required:
 3. Double-click **`run.bat`**.
    - On first run, `run.bat` automatically creates `.venv` and installs all required libraries from `requirements.txt`.
    - When finished, it automatically opens the **`outputs/`** folder containing:
-     - `qbr_presentation.pptx` (4-slide executive QBR deck)
+     - `qbr_presentation.pptx` (6-slide executive QBR deck)
      - `qbr_workbook.xlsx` (4-tab formatted Excel workbook with text-locked UPCs)
      - `qbr_summary.md` (auditable Markdown brief)
 
@@ -61,12 +61,12 @@ No coding or terminal experience required:
 
 ---
 
-## Testing the Publix Drop-In Kit (`sample_publix_dropin/`)
+## Testing the Aldi Drop-In Kit (`sample_aldi_dropin/`)
 
-To verify how the agents adapt dynamically to a **brand-new retailer** (`Publix` / `PUBLX`) without any code edits:
-1. Copy the 3 CSVs from `sample_publix_dropin/` into `raw_data/` (back up the original `raw_data/` files first, or regenerate them later with `generate_dummy_data.py`).
+To verify how the agents adapt dynamically to a **brand-new retailer** (`Aldi` / `ALDI`) without any code edits:
+1. Copy the 3 CSVs from `sample_aldi_dropin/` into `raw_data/` (back up the original `raw_data/` files first, or regenerate them later with `generate_dummy_data.py`).
 2. Double-click `run.bat` (or run `.\.venv\Scripts\python.exe run_agentic_pipeline.py`).
-3. `TriageAgent` automatically detects `PUBLX → Publix`, registers it in `configs/retailer_rules.json`, logs `"newly_registered_retailers"` in `logs/agent_run_audit.json` for human review, and generates the updated Publix QBR deck and Excel workbook.
+3. `TriageAgent` automatically detects `ALDI → Aldi`, registers it in `configs/retailer_rules.json`, logs `"newly_registered_retailers"` in `logs/agent_run_audit.json` for human review, and generates the updated Aldi QBR deck and Excel workbook.
 
 ---
 
@@ -105,7 +105,7 @@ Run **`publish.bat`** (runs `pytest -v`, shows `git status`, and pauses for your
 ```text
 ├── .github/workflows/test.yml     # GitHub Actions CI (Ubuntu + Python 3.11 + pytest)
 ├── configs/retailer_rules.json    # Externalized retailer code map & UPC rules
-├── sample_publix_dropin/          # Drop-in synthetic test kit featuring Publix / PUBLX
+├── sample_aldi_dropin/            # Drop-in synthetic test kit featuring Aldi / ALDI
 ├── src/
 │   ├── llm_client.py              # Dual-mode Gemini REST + offline policy tool-calling client
 │   ├── agents/
@@ -117,7 +117,7 @@ Run **`publish.bat`** (runs `pytest -v`, shows `git status`, and pauses for your
 │   │   └── orchestrator.py        # Coordinates all 4 agents & writes JSON audit log
 │   └── tools/
 │       └── data_tools.py          # Schema checks, pandas cleaners, DuckDB SQL audit & queries
-├── tests/test_agentic_pipeline.py # Pytest suite (contracts, Publix drop-in, Office & UPC tests)
+├── tests/test_agentic_pipeline.py # Pytest suite (contracts, Aldi drop-in, Office & UPC tests)
 ├── run.bat                        # 1-click coworker launcher (auto-setup + run + open outputs)
 ├── publish.bat                    # Human-gated test & GitHub push helper
 ├── run_agentic_pipeline.py        # CLI entry point
