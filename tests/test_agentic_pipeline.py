@@ -12,8 +12,10 @@ import pandas as pd
 from pptx import Presentation
 import pytest
 
+import run_agentic_pipeline
 from src.agents.analyst_agent import verify_claims_against_evidence
 from src.agents.orchestrator import AgenticBIOrchestrator
+from src.llm_client import ToolCallingClient
 from src.tools.data_tools import (
     JoinAuditError,
     SchemaContractError,
@@ -179,3 +181,16 @@ def test_office_deliverables_and_excel_upc_text_format(tmp_path: Path) -> None:
         upc_values.append(cell.value)
 
     assert any(u.startswith("0") for u in upc_values)
+
+
+def test_default_run_stays_offline_even_when_gemini_key_is_set(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify a saved GEMINI_API_KEY never triggers API calls unless a Gemini mode is requested."""
+    monkeypatch.setenv("GEMINI_API_KEY", "not-a-real-key")
+    monkeypatch.setattr("sys.argv", ["run_agentic_pipeline.py"])
+
+    assert run_agentic_pipeline.parse_args().mode == "offline"
+    assert AgenticBIOrchestrator(base_dir=tmp_path).client.use_live_llm is False
+    assert ToolCallingClient().use_live_llm is False
+    assert ToolCallingClient(mode="auto").use_live_llm is True

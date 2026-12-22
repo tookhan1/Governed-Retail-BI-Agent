@@ -20,7 +20,7 @@ from src.llm_client import ToolCallingClient
 class AgenticBIOrchestrator:
     """Coordinates the four specialized CPG BI agents with JSON handoffs and audit logs."""
 
-    def __init__(self, base_dir: Path, mode: str = "auto") -> None:
+    def __init__(self, base_dir: Path, mode: str = "offline") -> None:
         self.base_dir = base_dir
         self.logs_dir = base_dir / "logs"
         self.client = ToolCallingClient(mode=mode)

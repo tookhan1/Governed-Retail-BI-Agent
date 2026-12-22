@@ -17,8 +17,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--mode",
         choices=["auto", "offline", "gemini"],
-        default="auto",
-        help="LLM mode: 'auto' uses Gemini when GEMINI_API_KEY is set, else offline policy.",
+        default="offline",
+        help="LLM mode: 'offline' (default) never calls an API; 'auto' uses Gemini when GEMINI_API_KEY is set.",
     )
     parser.add_argument(
         "--simulate-fault",

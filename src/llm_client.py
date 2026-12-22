@@ -24,7 +24,7 @@ class AgentDecision:
 class ToolCallingClient:
     """Calls Gemini tool-calling when configured, with deterministic offline fallback."""
 
-    def __init__(self, mode: str = "auto", model: str = "gemini-2.5-flash") -> None:
+    def __init__(self, mode: str = "offline", model: str = "gemini-2.5-flash") -> None:
         self.api_key = os.environ.get("GEMINI_API_KEY", "").strip()
         if mode == "gemini" and not self.api_key:
             raise ValueError("GEMINI_API_KEY environment variable is required for --mode gemini.")

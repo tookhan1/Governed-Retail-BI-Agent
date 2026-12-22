@@ -80,7 +80,7 @@ python -m venv .venv
 
 ### 2. Run the 4-Agent Pipeline
 ```powershell
-# Standard run (offline policy mode by default; uses Gemini when GEMINI_API_KEY is set)
+# Standard run (always offline: no API calls, even if GEMINI_API_KEY is set)
 .\.venv\Scripts\python.exe run_agentic_pipeline.py
 
 # Demonstrate self-healing SQL join recovery on duplicate-key fan-out
