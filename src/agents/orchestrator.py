@@ -7,7 +7,7 @@ import time
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from src.agents.analyst_agent import AnalystAgent
 from src.agents.audit_agent import AuditAgent
@@ -29,18 +29,30 @@ class AgenticBIOrchestrator:
     def _record(self, stage: str, action: str, detail: dict[str, Any]) -> None:
         self.trace.append(TraceEvent(stage=stage, action=action, detail=detail))
 
-    def run(self, simulate_fault: bool = False) -> OrchestratorRunResult:
-        """Execute all four agents sequentially and persist logs/agent_run_audit.json."""
+    def run(
+        self,
+        simulate_fault: bool = False,
+        on_stage: Callable[[str], None] | None = None,
+    ) -> OrchestratorRunResult:
+        """Execute all four agents sequentially and persist logs/agent_run_audit.json.
+
+        `on_stage` is called with each agent's name just before that agent starts.
+        """
         start = time.perf_counter()
+        announce = on_stage or (lambda _stage: None)
 
         triage_agent = TriageAgent(self.base_dir, self.client, log_fn=self._record)
         audit_agent = AuditAgent(self.base_dir, log_fn=self._record)
         analyst_agent = AnalystAgent(self.base_dir, self.client, log_fn=self._record)
         deliverable_agent = DeliverableAgent(self.base_dir, log_fn=self._record)
 
+        announce("Triage")
         triage_handoff = triage_agent.run(simulate_fault=simulate_fault)
+        announce("Audit")
         audit_handoff = audit_agent.run(triage_handoff)
+        announce("Analyst")
         analyst_handoff = analyst_agent.run(audit_handoff)
+        announce("Deliverables")
         deliverable_handoff = deliverable_agent.run(audit_handoff, analyst_handoff)
 
         elapsed = round(time.perf_counter() - start, 3)
@@ -53,6 +65,7 @@ class AgenticBIOrchestrator:
             "provider": self.client.provider,
             "model": self.client.model,
             "newly_registered_retailers": triage_handoff.newly_registered_retailers,
+            "warnings": triage_handoff.warnings,
             "self_healed": audit_handoff.self_healed,
             "join_audits": audit_handoff.join_audits,
             "claim_verification": analyst_handoff.claim_verification,
@@ -85,4 +98,6 @@ class AgenticBIOrchestrator:
             merged_pos_path=audit_handoff.merged_pos_path,
             audit_log_path=str(audit_log_path),
             trace=self.trace,
+            warnings=triage_handoff.warnings,
+            analysis=analyst_handoff,
         )

@@ -112,14 +112,13 @@ def _is_subsequence(short: str, full: str) -> bool:
     return all(ch in it for ch in short)
 
 
-def detect_and_register_retailers(
+def match_retailer_codes(
     pos_retailers: list[str],
     shipment_abbrevs: list[str],
-    rules: dict[str, Any],
-    config_path: Path,
-) -> tuple[dict[str, Any], dict[str, str]]:
-    """Detect unmapped retailer codes/names and register canonical mappings automatically."""
-    retailer_map: dict[str, str] = dict(rules.get("retailer_abbrev_map", {}))
+    retailer_map: dict[str, str],
+) -> dict[str, str]:
+    """Return canonical names for shipment codes missing from `retailer_map`, without saving."""
+    retailer_map = dict(retailer_map)
     existing_targets = set(retailer_map.values())
     pos_lookup = {r.strip().upper(): r.strip() for r in pos_retailers}
     unmapped_pos = [r.strip() for r in pos_retailers if r.strip() not in existing_targets]
@@ -150,9 +149,20 @@ def detect_and_register_retailers(
         newly_registered[norm] = canonical
         if canonical in unmapped_pos:
             unmapped_pos.remove(canonical)
+    return newly_registered
 
+
+def detect_and_register_retailers(
+    pos_retailers: list[str],
+    shipment_abbrevs: list[str],
+    rules: dict[str, Any],
+    config_path: Path,
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """Detect unmapped retailer codes/names and register canonical mappings automatically."""
+    known = dict(rules.get("retailer_abbrev_map", {}))
+    newly_registered = match_retailer_codes(pos_retailers, shipment_abbrevs, known)
     updated_rules = dict(rules)
-    updated_rules["retailer_abbrev_map"] = retailer_map
+    updated_rules["retailer_abbrev_map"] = {**known, **newly_registered}
     if newly_registered:
         save_governance_rules(config_path, updated_rules)
 
@@ -283,15 +293,18 @@ def _load_csv_as_duckdb_table(
     csv_path: Path,
     varchar_cols: list[str],
 ) -> None:
-    """Load a CSV into DuckDB forcing identifier/UPC columns to stay VARCHAR text."""
-    types_sql = ", ".join(f"'{col}': 'VARCHAR'" for col in varchar_cols)
-    path_sql = csv_path.resolve().as_posix()
-    con.execute(
-        f"""
-        CREATE OR REPLACE TABLE {table_name} AS
-        SELECT * FROM read_csv('{path_sql}', header=true, types={{{types_sql}}});
-        """
+    """Load a CSV into DuckDB forcing identifier/UPC columns to stay VARCHAR text.
+
+    pandas reads the file, as in the file checks, so a file that passes them always loads.
+    """
+    df = pd.read_csv(csv_path, dtype={col: str for col in varchar_cols})
+    columns_sql = ", ".join(
+        f'CAST("{col}" AS VARCHAR) AS "{col}"' if col in varchar_cols else f'"{col}"'
+        for col in df.columns
     )
+    con.register("incoming_csv", df)
+    con.execute(f"CREATE OR REPLACE TABLE {table_name} AS SELECT {columns_sql} FROM incoming_csv;")
+    con.unregister("incoming_csv")
 
 
 def _audit_sql_left_join(

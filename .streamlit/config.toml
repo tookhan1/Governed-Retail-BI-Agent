@@ -1,0 +1,14 @@
+[server]
+# Only this computer can open the app.
+address = "localhost"
+showEmailPrompt = false
+
+[client]
+# Hide the Deploy button: this app is meant to stay private.
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+primaryColor = "#0f766e"

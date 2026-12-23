@@ -26,15 +26,13 @@ All agents, scripts, and workflows operating in this workspace **must** adhere s
 - **Never** modify, overwrite, or delete files in `raw_data/` during cleaning, transformation, or reporting scripts.
 - All cleaned, joined, or aggregated outputs must be written to separate downstream directories (e.g., `clean_data/`, `staging/`, `outputs/`, or `reports/`).
 
-## 5. Teacher Mode (Topic Spotlight & Plain-English Analogies)
-- Whenever you write or modify **Python or SQL code**, end your response with a brief **Topic Spotlight** section.
-- Tag which of the following 5 topics appeared in the work:
-  1. **Coding Basics**
-  2. **Software Architecture**
-  3. **Version Control & GitHub**
-  4. **Privacy & Security**
-  5. **Containerization**
-- Include plain-English explanations of **2 key lines of code** from the work using **spreadsheet or BI analogies** (e.g., Excel formulas, `XLOOKUP`/`VLOOKUP`, Power Query steps, or PivotTables).
+## Teacher Mode
+When writing or modifying code/SQL/DAX/M/config, end with a brief **Topic Spotlight** tagging the relevant topic(s), explaining 2 key lines using Excel/BI analogies, and noting 1 silent bug prevented:
+1. Coding Basics (types, conditionals, loops, functions, OOP, pandas, basic SQL)
+2. Software Architecture (project layout, APIs/JSON, ETL, JOINs, testing, deployment)
+3. Version Control & GitHub (git history, branching, PRs, `.gitignore`, rollbacks)
+4. Privacy & Security (auth, secrets/`.env`, permissions, data governance, audit logs)
+5. Microservices & Containerization [OPTIONAL] (Docker, sandboxing, CI/CD)
 
 ## 6. GitHub Push Reminder
 - Whenever you modify code and `pytest` passes, automatically remind the user to push their verified changes to GitHub and display the exact `git add`, `git commit`, and `git push` commands.

@@ -45,6 +45,8 @@ def main() -> None:
     print(f"Self-Healed     : {result.self_healed}")
     if result.newly_registered_retailers:
         print(f"New Retailers   : {result.newly_registered_retailers} (saved to configs/retailer_rules.json)")
+    for warning in result.warnings:
+        print(f"[WARNING] {warning}")
     for audit in result.join_audits:
         print(
             f"[PASS] {audit['step']} | "

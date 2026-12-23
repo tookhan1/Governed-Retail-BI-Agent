@@ -26,6 +26,7 @@ class TriageHandoff:
     pos_raw_path: str
     master_clean_path: str
     shipments_clean_path: str
+    warnings: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -80,3 +81,5 @@ class OrchestratorRunResult:
     merged_pos_path: str
     audit_log_path: str
     trace: list[TraceEvent] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+    analysis: AnalystHandoff | None = None

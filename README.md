@@ -45,6 +45,19 @@ raw_data/ (immutable CSVs)
 
 ---
 
+## Retail QBR Builder (Browser UI)
+
+Double-click **`run_ui.bat`**. The app opens in your browser and runs only on your computer.
+
+1. **Import** your sales, products and shipments CSVs, or load one of the two built-in samples.
+2. **Check** what was found. Broken files (missing columns, `$` signs, Excel-style dates, lost UPC zeros) stop the run with an explanation. Suspicious ones (repeated rows, blank sales, unknown retailers) ask you to confirm first.
+3. **Run** the four agents. The UI always runs offline and never calls an API.
+4. **Download** the PowerPoint, Excel workbook, summary, or everything as a ZIP.
+
+Each import is kept in its own folder under `runs/` (ignored by Git), so `raw_data/`, `outputs/` and `configs/` are never changed. Delete old folders in `runs/` whenever you like.
+
+---
+
 ## Non-Technical Quick Start (Windows 1-Click)
 
 No coding or terminal experience required:
@@ -115,9 +128,13 @@ Run **`publish.bat`** (runs `pytest -v`, shows `git status`, and pauses for your
 │   │   ├── analyst_agent.py       # Agent 3: SQL BI analytics, claim verifier & Markdown brief
 │   │   ├── deliverable_agent.py   # Agent 4: PowerPoint (.pptx) & Excel (.xlsx) builder
 │   │   └── orchestrator.py        # Coordinates all 4 agents & writes JSON audit log
+│   ├── run_workspace.py           # Separate folder per UI import & results ZIP
 │   └── tools/
-│       └── data_tools.py          # Schema checks, pandas cleaners, DuckDB SQL audit & queries
-├── tests/test_agentic_pipeline.py # Pytest suite (contracts, Aldi drop-in, Office & UPC tests)
+│       ├── data_tools.py          # Schema checks, pandas cleaners, DuckDB SQL audit & queries
+│       └── file_checks.py         # Plain-English file checks shared by the UI and command line
+├── tests/                         # Pytest suite (pipeline, file checks, UI click-throughs)
+├── app.py                         # Retail QBR Builder (Streamlit UI)
+├── run_ui.bat                     # 1-click UI launcher
 ├── run.bat                        # 1-click coworker launcher (auto-setup + run + open outputs)
 ├── publish.bat                    # Human-gated test & GitHub push helper
 ├── run_agentic_pipeline.py        # CLI entry point

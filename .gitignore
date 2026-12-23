@@ -16,3 +16,6 @@ __pycache__/
 *_latest.xlsx
 ~$*.pptx
 ~$*.xlsx
+
+# Files imported through the UI, and their results
+runs/

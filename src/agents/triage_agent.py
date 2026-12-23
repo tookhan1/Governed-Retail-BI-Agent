@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Callable
 
 from src.agents.handoffs import TraceEvent, TriageHandoff
 from src.llm_client import ToolCallingClient
 from src.tools.data_tools import (
+    SchemaContractError,
     clean_product_master,
     detect_and_register_retailers,
     load_governance_rules,
@@ -16,6 +18,7 @@ from src.tools.data_tools import (
     standardize_client_shipments,
     validate_raw_schemas,
 )
+from src.tools.file_checks import run_file_checks
 
 
 class TriageAgent:
@@ -43,10 +46,16 @@ class TriageAgent:
 
     def run(self, simulate_fault: bool = False) -> TriageHandoff:
         """Execute schema check, metadata profiling, retailer detection, and staging."""
+        rules = load_governance_rules(self.config_path)
+        checks = run_file_checks(self.raw_dir, rules)
+        self._log("file_checks", {"checks": [asdict(c) for c in checks]})
+        blockers = [str(c) for c in checks if c.level == "blocker"]
+        if blockers:
+            raise SchemaContractError("\n".join(blockers))
+
         schemas = validate_raw_schemas(self.raw_dir)
         self._log("validate_raw_schemas", {"validated_files": list(schemas.keys())})
 
-        rules = load_governance_rules(self.config_path)
         expected_upc_len = int(rules.get("expected_upc_length", 12))
 
         profile = profile_raw_tables(self.raw_dir, expected_upc_len=expected_upc_len)
@@ -174,4 +183,5 @@ class TriageAgent:
             pos_raw_path=str(self.raw_dir / "pos_weekly_sales.csv"),
             master_clean_path=str(master_clean_path),
             shipments_clean_path=str(shipments_clean_path),
+            warnings=[str(c) for c in checks if c.level == "warning"],
         )
