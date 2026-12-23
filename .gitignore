@@ -19,3 +19,6 @@ __pycache__/
 
 # Files imported through the UI, and their results
 runs/
+
+# Website build output
+site/

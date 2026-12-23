@@ -83,3 +83,4 @@ class OrchestratorRunResult:
     trace: list[TraceEvent] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     analysis: AnalystHandoff | None = None
+    db_path: str = ""

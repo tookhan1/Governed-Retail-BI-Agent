@@ -39,6 +39,16 @@ RIGHT_COL_X = 8.83
 RIGHT_COL_W = 4.0
 
 
+# How many table rows fit on a slide. The workbook always lists every row.
+SCORECARD_ROWS = 10
+PROMO_CATEGORY_ROWS = 6
+
+
+def _top_label(title: str, shown: int, total: int, order: str) -> str:
+    """Say when a slide's table lists only the first rows, e.g. 'Scorecard (top 5 of 8 by sales)'."""
+    return title if shown == total else f"{title} (top {shown} of {total} by {order})"
+
+
 def _strip_md(text: str) -> str:
     """Remove simple Markdown bold markers for clean slide/spreadsheet display."""
     return text.replace("**", "").strip()
@@ -421,6 +431,12 @@ class DeliverableAgent:
             "POS Sell-Through vs. Deduplicated Wholesale Shipments",
         )
 
+        half = SCORECARD_ROWS // 2
+        n_cats = min(
+            len(analyst.category_rows), SCORECARD_ROWS - min(len(analyst.retailer_rows), half)
+        )
+        n_rets = min(len(analyst.retailer_rows), SCORECARD_ROWS - n_cats)
+
         perf_widths = [1.45, 1.25, 1.05, 1.25, 1.05, 1.05, 0.90]  # sums to 8.00"
         ret_headers = ["Retailer", "POS $", "POS Units", "Ship $", "Ship Units", "Sell-Thru %", "POS/Ship"]
         ret_data = [
@@ -433,9 +449,10 @@ class DeliverableAgent:
                 f"{r['sell_through_pct']:.1f}%",
                 f"{r['pos_to_ship_ratio']:.2f}x",
             ]
-            for r in analyst.retailer_rows
+            for r in analyst.retailer_rows[:n_rets]
         ]
-        _add_section_label(s3, MARGIN_X, 1.18, LEFT_COL_W, "Retailer Scorecard", NAVY)
+        ret_label = _top_label("Retailer Scorecard", n_rets, len(analyst.retailer_rows), "sales")
+        _add_section_label(s3, MARGIN_X, 1.18, LEFT_COL_W, ret_label, NAVY)
         t_ret = s3.shapes.add_table(
             len(ret_data) + 1, len(ret_headers),
             Inches(MARGIN_X), Inches(1.48), Inches(LEFT_COL_W), Inches(0.38 * (len(ret_data) + 1)),
@@ -457,9 +474,10 @@ class DeliverableAgent:
                 f"{r['sell_through_pct']:.1f}%",
                 f"{r['pos_to_ship_ratio']:.2f}x",
             ]
-            for r in analyst.category_rows
+            for r in analyst.category_rows[:n_cats]
         ]
-        _add_section_label(s3, MARGIN_X, cat_top - 0.30, LEFT_COL_W, "Category Scorecard", TEAL)
+        cat_label = _top_label("Category Scorecard", n_cats, len(analyst.category_rows), "sales")
+        _add_section_label(s3, MARGIN_X, cat_top - 0.30, LEFT_COL_W, cat_label, TEAL)
         t_cat = s3.shapes.add_table(
             len(cat_data) + 1, len(cat_headers),
             Inches(MARGIN_X), Inches(cat_top), Inches(LEFT_COL_W), Inches(0.38 * (len(cat_data) + 1)),
@@ -592,9 +610,12 @@ class DeliverableAgent:
                 f"{r['non_promo_avg_tdps']:.1f}",
                 f"{r['tdp_lift_pct']:+.1f}%",
             ]
-            for r in cat_promo_rows
+            for r in cat_promo_rows[:PROMO_CATEGORY_ROWS]
         ]
-        _add_section_label(s5, MARGIN_X, 3.22, LEFT_COL_W, "Category Promo Lift & TDP Coverage", TEAL)
+        cat_p_label = _top_label(
+            "Category Promo Lift & TDP Coverage", len(cat_p_data), len(cat_promo_rows), "unit lift"
+        )
+        _add_section_label(s5, MARGIN_X, 3.22, LEFT_COL_W, cat_p_label, TEAL)
         t_cat_p = s5.shapes.add_table(
             len(cat_p_data) + 1, len(cat_p_headers),
             Inches(MARGIN_X), Inches(3.52), Inches(LEFT_COL_W), Inches(0.44 * (len(cat_p_data) + 1)),

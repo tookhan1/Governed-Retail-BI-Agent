@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Retail QBR Builder</title>
+  <meta name="description" content="Turn three retail CSVs into a checked business review you can read on the page, or export to PowerPoint and Excel. Runs in your browser.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- Archivo has a width axis: narrow and heavy for price tags, normal for text -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    // Set the colours before the first paint, so dark mode never flashes white.
+    let mode = null;
+    try { mode = localStorage.getItem("qbr-mode"); } catch { /* storage is blocked: follow the system */ }
+    document.documentElement.dataset.mode =
+      mode || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  </script>
+</head>
+<body>
+  <a class="skip" href="#review">Skip to the review</a>
+  <header class="top">
+    <div class="wrap">
+      <strong>Retail QBR Builder</strong>
+      <nav aria-label="Page">
+        <a href="#products">Products</a>
+        <a href="#checks">Checks</a>
+        <a href="#how">How it works</a>
+      </nav>
+      <button type="button" id="mode">Dark mode</button>
+    </div>
+  </header>
+
+  <main class="wrap" id="review">
+    <section class="lead">
+      <div>
+        <h1 id="headline" aria-live="polite">Loading the sample review</h1>
+        <p id="scope"></p>
+      </div>
+      <div class="actions">
+        <button type="button" class="primary" id="open-import">Use your own files</button>
+        <a class="button" id="get-pptx" download>PowerPoint</a>
+        <a class="button" id="get-xlsx" download>Excel</a>
+        <a class="button" id="get-zip" download>Everything (ZIP)</a>
+      </div>
+    </section>
+
+    <div class="filters">
+      <div class="chips" id="retailers" role="group" aria-label="Retailer"></div>
+      <div class="source">
+        <span id="source-name"></span>
+        <button type="button" class="link" id="source-switch"></button>
+      </div>
+    </div>
+
+    <section aria-labelledby="shelf-title">
+      <div class="section-head">
+        <h2 id="shelf-title">What moved</h2>
+        <p id="shelf-note"></p>
+      </div>
+      <div class="shelf" id="shelf"></div>
+      <p class="note" id="shelf-more"></p>
+    </section>
+
+    <dl class="figures" id="figures"></dl>
+
+    <section aria-labelledby="insights-title">
+      <h2 id="insights-title">What to look at first</h2>
+      <ul class="insights" id="insights"></ul>
+    </section>
+
+    <div class="pair">
+      <section aria-labelledby="stock-title">
+        <h2 id="stock-title">Sold against shipped</h2>
+        <p class="note">Units stores sold for every 100 they were shipped. Above 100, stores are selling down their stock.</p>
+        <ul class="legend"><li class="is-base">Units shipped</li><li class="is-main">Units sold</li></ul>
+        <div id="stock"></div>
+      </section>
+      <section aria-labelledby="promo-title">
+        <h2 id="promo-title">Promoted against not promoted</h2>
+        <p class="note" id="promo-note"></p>
+        <ul class="legend"><li class="is-base">Not promoted</li><li class="is-main">Promoted</li></ul>
+        <div id="promo"></div>
+      </section>
+    </div>
+
+    <section aria-labelledby="weeks-title">
+      <h2 id="weeks-title">Sales by week</h2>
+      <ul class="legend" id="weeks-legend"></ul>
+      <div class="weeks" id="weeks"></div>
+    </section>
+
+    <section id="products" aria-labelledby="products-title">
+      <div class="tools">
+        <h2 id="products-title">Every product</h2>
+        <input type="search" id="search" placeholder="Search products" aria-label="Search products">
+        <select id="category" aria-label="Category"></select>
+      </div>
+      <p class="note" id="count" aria-live="polite"></p>
+      <div class="scroll" tabindex="0" role="region" aria-labelledby="products-title">
+        <table id="table"></table>
+      </div>
+    </section>
+
+    <section id="checks" aria-labelledby="checks-title">
+      <h2 id="checks-title">Why you can trust these numbers</h2>
+      <p class="note" id="checks-note"></p>
+      <div class="scroll" tabindex="0" role="region" aria-label="Totals before and after each join">
+        <table id="audit"></table>
+      </div>
+      <h3>What the file check found</h3>
+      <ul class="findings" id="findings"></ul>
+    </section>
+
+    <section id="how" aria-labelledby="how-title">
+      <h2 id="how-title">How it works</h2>
+      <ol class="steps">
+        <li><h3>Check the files</h3><p>Missing columns, dollar signs in number columns, dates Excel has rewritten and shortened UPCs stop the run and say why. Repeated rows and blanks ask you first.</p></li>
+        <li><h3>Join them safely</h3><p>Sales, products and shipments are joined in DuckDB. Rows and dollars are counted before and after each join, so a duplicate can't quietly inflate sales.</p></li>
+        <li><h3>Find what moved</h3><p>The first half of the weeks is compared with the second half, by product, category and retailer.</p></li>
+        <li><h3>Build the review</h3><p>The same totals fill this page, the PowerPoint deck and the Excel workbook. Every number in the written summary is looked up in the data.</p></li>
+      </ol>
+      <p>All of it is Python, and it runs inside this page. Your files are read by your own browser and never uploaded. <a href="https://github.com/tookhan1/Governed-Retail-BI-Agent">See the code on GitHub</a>.</p>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <p>The built-in data is synthetic. Retailer names are only labels, and none of the figures describe real companies.</p>
+    <p>Also by Osama Khan: <a href="https://tookhan1.github.io/CPG-Market-Pulse-Agent/">CPG Market Pulse</a> and the <a href="https://cpg-promo-lift-margin-simulator.ai.studio">Promo Lift &amp; Margin Simulator</a>.</p>
+  </footer>
+
+  <dialog id="import" aria-labelledby="import-title">
+    <div class="dialog-head">
+      <h2 id="import-title">Use your own files</h2>
+      <button type="button" class="link" id="close-import">Close</button>
+    </div>
+    <p>Your files are read inside this page and never uploaded. Use synthetic or public data only.</p>
+    <div class="drop" id="drop">
+      <p>Drop all three CSVs here, or choose them one at a time.</p>
+      <ul id="slots"></ul>
+    </div>
+    <p class="note">No files handy? <a href="downloads/sample/sample_files.zip" download>Download the sample files</a> and try editing them.</p>
+    <ul class="findings" id="import-findings"></ul>
+    <label class="accept" id="accept-row" hidden><input type="checkbox" id="accept"> I've read the warnings and want to continue</label>
+    <div class="dialog-foot">
+      <button type="button" class="primary" id="build" disabled>Build my review</button>
+      <p id="import-status" role="status"></p>
+    </div>
+  </dialog>
+  <div id="tip" role="tooltip" hidden></div>
+  <noscript><p class="wrap">This page needs JavaScript to draw the review.</p></noscript>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

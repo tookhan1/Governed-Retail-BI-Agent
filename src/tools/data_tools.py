@@ -477,6 +477,31 @@ def run_audited_duckdb_pipeline(
     return [asdict(audit_1), asdict(audit_2)], actual_out_path
 
 
+def split_weeks(weeks: list[str]) -> dict[str, str]:
+    """Label each week 'before', 'after' or 'middle' so growth compares equal lengths.
+
+    With an odd number of weeks, the middle one is left out of both halves.
+    """
+    ordered = sorted(set(weeks))
+    half = len(ordered) // 2
+    return {
+        week: "before" if i < half else "after" if i >= len(ordered) - half else "middle"
+        for i, week in enumerate(ordered)
+    }
+
+
+# The same rule as split_weeks, for the SQL behind the deck and workbook.
+_WEEK_HALVES_SQL = """
+                SELECT Week_Ending,
+                       CASE
+                           WHEN ROW_NUMBER() OVER (ORDER BY Week_Ending) <= COUNT(*) OVER () // 2 THEN 'H1'
+                           WHEN ROW_NUMBER() OVER (ORDER BY Week_Ending DESC) <= COUNT(*) OVER () // 2 THEN 'H2'
+                           ELSE 'MID'
+                       END AS half
+                FROM (SELECT DISTINCT Week_Ending FROM final_merged_pos)
+"""
+
+
 def query_duckdb_bi(
     db_path: Path,
     query_name: str,
@@ -610,16 +635,7 @@ def query_duckdb_bi(
             ORDER BY unit_lift_pct DESC, Category;
         """,
         "sku_h2_vs_h1_movers": """
-            WITH wk_bounds AS (
-                SELECT Week_Ending,
-                       CASE
-                           WHEN ROW_NUMBER() OVER (ORDER BY Week_Ending)
-                                <= GREATEST(1, CAST(FLOOR(COUNT(*) OVER () / 2.0) AS INTEGER))
-                           THEN 'H1'
-                           ELSE 'H2'
-                       END AS half
-                FROM (SELECT DISTINCT Week_Ending FROM final_merged_pos)
-            )
+            WITH wk_bounds AS ({week_halves})
             SELECT f.SKU_ID,
                    f.Product_Description,
                    f.Category,
@@ -647,16 +663,7 @@ def query_duckdb_bi(
             ORDER BY h2_vs_h1_dollars DESC;
         """,
         "sku_retailer_half_drilldown": """
-            WITH wk_bounds AS (
-                SELECT Week_Ending,
-                       CASE
-                           WHEN ROW_NUMBER() OVER (ORDER BY Week_Ending)
-                                <= GREATEST(1, CAST(FLOOR(COUNT(*) OVER () / 2.0) AS INTEGER))
-                           THEN 'H1'
-                           ELSE 'H2'
-                       END AS half
-                FROM (SELECT DISTINCT Week_Ending FROM final_merged_pos)
-            )
+            WITH wk_bounds AS ({week_halves})
             SELECT f.SKU_ID,
                    f.Retailer,
                    w.half,
@@ -677,7 +684,7 @@ def query_duckdb_bi(
         raise ValueError(f"Unsupported BI SQL query: {query_name}")
 
     with duckdb.connect(str(db_path), read_only=True) as con:
-        sql = queries[query_name]
+        sql = queries[query_name].replace("{week_halves}", _WEEK_HALVES_SQL)
         if "?" in sql:
             if not sku_id:
                 raise ValueError(f"Query '{query_name}' requires sku_id parameter.")

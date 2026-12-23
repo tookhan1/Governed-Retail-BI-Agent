@@ -100,4 +100,5 @@ class AgenticBIOrchestrator:
             trace=self.trace,
             warnings=triage_handoff.warnings,
             analysis=analyst_handoff,
+            db_path=audit_handoff.db_path,
         )

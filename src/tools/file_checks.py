@@ -320,6 +320,17 @@ def _check_across_files(
             )
         )
 
+    if len(pos_weeks) > 1 and len(pos_weeks) % 2:
+        middle = sorted(pos_weeks)[len(pos_weeks) // 2]
+        found.append(
+            FileCheck(
+                "ok",
+                POS,
+                f"Growth leaves out the middle week ({middle})",
+                f"{len(pos_weeks)} weeks can't be split evenly, so this keeps both halves the same length.",
+            )
+        )
+
     odd_flags = pos.loc[~pos["Promo_Flag"].isin(["Y", "N"]), "Promo_Flag"].fillna("(blank)")
     if len(odd_flags):
         found.append(

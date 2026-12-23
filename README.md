@@ -45,9 +45,29 @@ raw_data/ (immutable CSVs)
 
 ---
 
-## Retail QBR Builder (Browser UI)
+## Live Website
 
-Double-click **`run_ui.bat`**. The app opens in your browser and runs only on your computer.
+**[Open the Retail QBR Builder](https://tookhan1.github.io/Governed-Retail-BI-Agent/)** (nothing to install)
+
+The page opens on a finished review of the sample data: what moved, sold against shipped, promoted against not promoted, sales by week, every product, and the proof that the totals hold. Filter it by retailer, or switch to the Aldi sample. PowerPoint and Excel are optional downloads.
+
+**Use your own files** takes three CSVs, checks them, and redraws the whole page from them. This repository's own Python (`src/`, with pandas and DuckDB) runs inside the visitor's browser through [Pyodide](https://pyodide.org), so there is no server, no API key, and no file ever leaves the computer. The first import downloads about 30 MB.
+
+### Build and preview it locally
+```powershell
+.\.venv\Scripts\python.exe build_site.py
+.\.venv\Scripts\python.exe -m http.server --directory site
+```
+Then open `http://localhost:8000`.
+
+### How it is published
+Every push to `main` runs the tests, builds `site/`, and publishes it with GitHub Actions. This needs **Settings → Pages → Source: GitHub Actions** to be chosen once.
+
+---
+
+## Desktop Version (Streamlit)
+
+Double-click **`run_ui.bat`** for a simpler version of the same tool that runs on your computer.
 
 1. **Import** your sales, products and shipments CSVs, or load one of the two built-in samples.
 2. **Check** what was found. Broken files (missing columns, `$` signs, Excel-style dates, lost UPC zeros) stop the run with an explanation. Suspicious ones (repeated rows, blank sales, unknown retailers) ask you to confirm first.
@@ -128,12 +148,16 @@ Run **`publish.bat`** (runs `pytest -v`, shows `git status`, and pauses for your
 │   │   ├── analyst_agent.py       # Agent 3: SQL BI analytics, claim verifier & Markdown brief
 │   │   ├── deliverable_agent.py   # Agent 4: PowerPoint (.pptx) & Excel (.xlsx) builder
 │   │   └── orchestrator.py        # Coordinates all 4 agents & writes JSON audit log
-│   ├── run_workspace.py           # Separate folder per UI import & results ZIP
+│   ├── run_workspace.py           # Separate folder per import & results ZIP
+│   ├── web_report.py              # Every number and sentence shown on the website
+│   ├── web_session.py             # The website's two steps: check files, build review
 │   └── tools/
 │       ├── data_tools.py          # Schema checks, pandas cleaners, DuckDB SQL audit & queries
 │       └── file_checks.py         # Plain-English file checks shared by the UI and command line
 ├── tests/                         # Pytest suite (pipeline, file checks, UI click-throughs)
-├── app.py                         # Retail QBR Builder (Streamlit UI)
+├── web/                           # Website page, styling, and the worker that runs Python in the browser
+├── build_site.py                  # Builds the website into site/ (published by GitHub Actions)
+├── app.py                         # Desktop version (Streamlit UI)
 ├── run_ui.bat                     # 1-click UI launcher
 ├── run.bat                        # 1-click coworker launcher (auto-setup + run + open outputs)
 ├── publish.bat                    # Human-gated test & GitHub push helper
