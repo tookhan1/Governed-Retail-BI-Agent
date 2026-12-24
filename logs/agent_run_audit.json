@@ -1,9 +1,10 @@
 {
-  "timestamp_utc": "2026-12-22T05:57:56.978331+00:00",
-  "elapsed_seconds": 0.428,
+  "timestamp_utc": "2026-12-24T04:27:45.288692+00:00",
+  "elapsed_seconds": 0.432,
   "provider": "local-policy",
   "model": "gemini-2.5-flash",
   "newly_registered_retailers": {},
+  "warnings": [],
   "self_healed": false,
   "join_audits": [
     {
@@ -183,7 +184,8 @@
       },
       "pos_raw_path": "raw_data\\pos_weekly_sales.csv",
       "master_clean_path": "clean_data\\product_master_clean.csv",
-      "shipments_clean_path": "clean_data\\client_shipments_clean.csv"
+      "shipments_clean_path": "clean_data\\client_shipments_clean.csv",
+      "warnings": []
     },
     "audit_to_analyst": {
       "join_audits": [
@@ -232,6 +234,44 @@
     }
   },
   "trace": [
+    {
+      "stage": "Agent 1 (TriageAgent)",
+      "action": "file_checks",
+      "detail": {
+        "checks": [
+          {
+            "level": "ok",
+            "file": "pos_weekly_sales.csv",
+            "title": "500 rows, all required columns found",
+            "detail": ""
+          },
+          {
+            "level": "ok",
+            "file": "product_master.csv",
+            "title": "16 rows, all required columns found",
+            "detail": ""
+          },
+          {
+            "level": "ok",
+            "file": "client_shipments.csv",
+            "title": "169 rows, all required columns found",
+            "detail": ""
+          },
+          {
+            "level": "ok",
+            "file": "product_master.csv",
+            "title": "3 UPCs will get their leading zeros back",
+            "detail": ""
+          },
+          {
+            "level": "ok",
+            "file": "product_master.csv",
+            "title": "1 repeated product row will be removed",
+            "detail": ""
+          }
+        ]
+      }
+    },
     {
       "stage": "Agent 1 (TriageAgent)",
       "action": "validate_raw_schemas",

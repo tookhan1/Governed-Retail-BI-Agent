@@ -336,7 +336,7 @@ class DeliverableAgent:
         ttf = title_box.text_frame
         ttf.word_wrap = True
         tp = ttf.paragraphs[0]
-        tp.text = "Governed Retail BI\nExecutive Performance Brief"
+        tp.text = "Retail QBR Builder\nExecutive Performance Brief"
         tp.font.size = Pt(44)
         tp.font.bold = True
         tp.font.color.rgb = WHITE
