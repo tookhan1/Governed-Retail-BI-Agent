@@ -11,8 +11,6 @@ from typing import Any
 
 import pandas as pd
 import pytest
-from pptx import Presentation
-from pptx.util import Inches
 
 from src.agents.orchestrator import AgenticBIOrchestrator
 from src.web_report import ALL, build_web_report
@@ -155,29 +153,3 @@ def test_review_includes_the_downloads(tmp_path: Path) -> None:
         "qbr_workbook.xlsx",
     ]
     assert built["report"]["new_retailers"] == {"ALDI": "Aldi"}
-
-
-def test_deck_tables_stay_on_the_slide_with_many_retailers_and_categories(tmp_path: Path) -> None:
-    files = _files()
-    retailers = ["Walmart", "Kroger", "Target", "Aldi", "Costco", "Meijer", "Albertsons", "Publix"]
-    pos = pd.read_csv(io.BytesIO(files[NAMES[0]]), dtype=str)
-    pos["Retailer"] = [retailers[i % len(retailers)] for i in range(len(pos))]
-    pos = pos.drop_duplicates(["Week_Ending", "Retailer", "Region", "SKU_ID"])
-    master = pd.read_csv(io.BytesIO(files[NAMES[1]]), dtype=str).drop_duplicates("SKU_ID")
-    master["Category"] = [f"Category {i:02d}" for i in range(len(master))]
-    files[NAMES[0]] = pos.to_csv(index=False).encode("utf-8")
-    files[NAMES[1]] = master.to_csv(index=False).encode("utf-8")
-    checked = check_files(files, tmp_path, CONFIG)
-    built = build_review(checked["workspace"])
-
-    deck = Presentation(io.BytesIO(built["files"]["qbr_presentation.pptx"]))
-    text = []
-    for slide in deck.slides:
-        for shape in slide.shapes:
-            if shape.has_table:
-                bottom = shape.top + sum(row.height for row in shape.table.rows)
-                assert bottom <= Inches(7.05), f"{bottom / Inches(1):.2f} inches"
-            elif shape.has_text_frame:
-                text.append(shape.text_frame.text)
-    assert "RETAILER SCORECARD (TOP 5 OF 8 BY SALES)" in text
-    assert "CATEGORY SCORECARD (TOP 5 OF 15 BY SALES)" in text

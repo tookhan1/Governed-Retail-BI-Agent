@@ -1,6 +1,6 @@
-"""Turn a finished pipeline run into the numbers and sentences shown on the website.
+"""Turn the audited tables into the numbers and sentences on the website and in the deck.
 
-Every figure is summed here in Python from the audited tables. The page only displays them.
+Every figure is summed here in Python. The page and the slides only display them.
 """
 
 from __future__ import annotations
@@ -176,6 +176,7 @@ def _view(pos: pd.DataFrame, ship: pd.DataFrame, halves: dict[str, str]) -> dict
     weeks = [
         {
             "week": week,
+            "day": _day(week),
             "half": halves.get(week, "none"),
             **{k: row[k] for k in ("sales", "units", "ship_units")},
         }
@@ -211,11 +212,36 @@ def _day(text: str) -> str:
     return f"{day:%b} {day.day}, {day.year}"
 
 
-def build_web_report(result: OrchestratorRunResult, checks: list[FileCheck]) -> dict[str, Any]:
-    """Return the whole page as plain JSON-ready data."""
-    with duckdb.connect(str(result.db_path), read_only=True) as con:
+def _load(db_path: str | Path) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, str]]:
+    """Read the audited sales and shipments, and label each week 'before', 'middle' or 'after'."""
+    with duckdb.connect(str(db_path), read_only=True) as con:
         pos = con.execute("SELECT * FROM final_merged_pos").df()
         ship = con.execute("SELECT * FROM shipments_enriched").df()
+    halves = split_weeks(pos["Week_Ending"].unique().tolist())
+    pos["half"] = pos["Week_Ending"].map(halves)
+    return pos, ship, halves
+
+
+def _period(pos: pd.DataFrame, halves: dict[str, str]) -> dict[str, Any]:
+    weeks = sorted(halves)
+    return {
+        "start": _day(weeks[0]),
+        "end": _day(weeks[-1]),
+        "weeks": len(weeks),
+        "weeks_per_half": len(weeks) // 2,
+        "rows": len(pos),
+    }
+
+
+def build_overview(db_path: str | Path) -> dict[str, Any]:
+    """Return the period and the all-retailers view, for the slides."""
+    pos, ship, halves = _load(db_path)
+    return {"period": _period(pos, halves), "view": _view(pos, ship, halves)}
+
+
+def build_web_report(result: OrchestratorRunResult, checks: list[FileCheck]) -> dict[str, Any]:
+    """Return the whole page as plain JSON-ready data."""
+    pos, ship, halves = _load(result.db_path)
 
     audited = result.join_audits[-1]
     page_rows, page_dollars = len(pos), round(float(pos["Dollar_Sales"].sum()), 2)
@@ -225,23 +251,14 @@ def build_web_report(result: OrchestratorRunResult, checks: list[FileCheck]) -> 
             f"{audited['after_rows']} rows and ${audited['after_dollars']:,.2f}."
         )
 
-    halves = split_weeks(pos["Week_Ending"].unique().tolist())
-    pos["half"] = pos["Week_Ending"].map(halves)
     everything = _view(pos, ship, halves)
     retailers = [r["name"] for r in everything["retailers"]]
     views = {ALL: everything}
     for name in retailers:
         views[name] = _view(pos[pos["Retailer"] == name], ship[ship["Retailer"] == name], halves)
 
-    weeks = sorted(halves)
     return {
-        "period": {
-            "start": _day(weeks[0]),
-            "end": _day(weeks[-1]),
-            "weeks": len(weeks),
-            "weeks_per_half": len(weeks) // 2,
-            "rows": page_rows,
-        },
+        "period": _period(pos, halves),
         "retailers": retailers,
         "views": views,
         "audits": [

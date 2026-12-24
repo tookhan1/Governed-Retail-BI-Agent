@@ -27,7 +27,7 @@ In the sample data, repeating just 20 of the 500 sales rows flips the headline f
 - **Sales by week** and a searchable, sortable table of **every product**
 - **Why you can trust it:** row counts and dollars before and after each join
 
-You can filter the whole page by retailer, and download a 6-slide deck, a 4-tab workbook, or everything as a ZIP.
+You can filter the whole page by retailer, and download a 6-slide deck, a 4-tab workbook, or everything as a ZIP. The deck matches the website, and its charts are real PowerPoint charts you can edit.
 
 ## Use your own files
 
@@ -108,7 +108,8 @@ The tests cover the file checks, the joins, the calculations, both apps and the 
 ```text
 src/agents/              The four steps, and the code that runs them in order
 src/tools/               File checks, cleaning, DuckDB joins and queries
-src/web_report.py        Every number and sentence on the website
+src/web_report.py        Every number and sentence on the website and in the deck
+src/deck_builder.py      The PowerPoint deck
 web/                     The page, its styling, and the worker that runs Python in the browser
 build_site.py            Builds the website into site/
 app.py                   Desktop version (Streamlit)

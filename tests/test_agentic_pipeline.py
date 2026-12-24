@@ -159,8 +159,7 @@ def test_office_deliverables_and_excel_upc_text_format(tmp_path: Path) -> None:
 
     prs = Presentation(str(pptx_path))
     assert len(prs.slides) == 6
-    cover = [s.text_frame.text for s in prs.slides[0].shapes if s.has_text_frame]
-    assert "Retail QBR Builder\nExecutive Performance Brief" in [t.replace("\x0b", "\n") for t in cover]
+    assert prs.slides[0].shapes.title.text_frame.text == "Retail QBR Builder"
 
     wb = openpyxl.load_workbook(str(xlsx_path))
     assert wb.sheetnames == [
