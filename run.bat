@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0"
 
 echo ============================================================
-echo   Governed Retail BI Agent - 1-Click Pipeline Runner
+echo   Retail QBR Builder - 1-Click Pipeline Runner
 echo ============================================================
 echo.
 

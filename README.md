@@ -1,14 +1,14 @@
 # Retail QBR Builder
 
-[![Test and publish](https://github.com/tookhan1/Governed-Retail-BI-Agent/actions/workflows/test.yml/badge.svg)](https://github.com/tookhan1/Governed-Retail-BI-Agent/actions/workflows/test.yml)
+[![Test and publish](https://github.com/tookhan1/Retail-QBR-Builder/actions/workflows/test.yml/badge.svg)](https://github.com/tookhan1/Retail-QBR-Builder/actions/workflows/test.yml)
 
 Turn three retail CSVs into a checked quarterly business review (QBR). Read it in your browser, or export it to PowerPoint and Excel.
 
-### [Open the live site](https://tookhan1.github.io/Governed-Retail-BI-Agent/)
+### [Open the live site](https://tookhan1.github.io/Retail-QBR-Builder/)
 
 There is nothing to install. It opens on a finished review of sample data, and you can swap in your own files.
 
-[![The review page: a headline about sales growth above a shelf chart of which products gained and lost sales](docs/images/retail-qbr-builder.png)](https://tookhan1.github.io/Governed-Retail-BI-Agent/)
+[![The review page: a headline about sales growth above a shelf chart of which products gained and lost sales](docs/images/retail-qbr-builder.png)](https://tookhan1.github.io/Retail-QBR-Builder/)
 
 > All data in this repository is synthetic. Retailer names are only labels, and none of the figures describe real companies.
 
@@ -69,8 +69,8 @@ The steps follow fixed rules, so the same files always give the same review. The
 You need Python 3.11 or later.
 
 ```powershell
-git clone https://github.com/tookhan1/Governed-Retail-BI-Agent.git
-cd Governed-Retail-BI-Agent
+git clone https://github.com/tookhan1/Retail-QBR-Builder.git
+cd Retail-QBR-Builder
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```

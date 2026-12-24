@@ -40,8 +40,8 @@ if /I not "%CONFIRM%"=="Y" (
     exit /b 0
 )
 
-set /p COMMIT_MSG="Enter commit message [Update governed-retail-bi-agent]: "
-if "%COMMIT_MSG%"=="" set COMMIT_MSG=Update governed-retail-bi-agent
+set /p COMMIT_MSG="Enter commit message [Update Retail QBR Builder]: "
+if "%COMMIT_MSG%"=="" set COMMIT_MSG=Update Retail QBR Builder
 
 echo.
 echo [3/4] Staging and committing changes...
