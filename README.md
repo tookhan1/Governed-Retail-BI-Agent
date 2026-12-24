@@ -125,5 +125,5 @@ tests/                   Test suite
 
 ## Related projects
 
-- [CPG Market Pulse](https://github.com/tookhan1/CPG-Market-Pulse-Agent): a daily dashboard of retail industry news
+- [CPG Market Pulse](https://github.com/tookhan1/CPG-Market-Pulse): a daily dashboard of retail industry news
 - [Promo Lift & Margin Simulator](https://github.com/tookhan1/Promo-Lift-Simulator): what a promotion does to units, margin and profit
