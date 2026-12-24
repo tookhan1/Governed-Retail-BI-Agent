@@ -258,7 +258,7 @@ class AnalystAgent:
         report = f"""# QBR Exception Brief — {totals['week_count']}-Week Synthetic CPG Performance
 
 **Period Covered:** {totals['start_week']} through {totals['end_week']} ({totals['week_count']} weeks)  
-**Data Governance Audit:** {totals['pos_rows']:,} POS rows audited in DuckDB SQL; zero fan-out inflation; `Dollar_Sales` verified at **${totals['total_pos_dollars']:,.2f}** ({len(audit.join_audits)} SQL join gates passed; {claim_check['total_numeric_claims_checked']} AI narrative claims verified).
+**Data Governance Audit:** {totals['pos_rows']:,} POS rows audited in DuckDB SQL; zero fan-out inflation; `Dollar_Sales` verified at **${totals['total_pos_dollars']:,.2f}** ({len(audit.join_audits)} SQL join gates passed; {claim_check['total_numeric_claims_checked']} figures in the key drivers verified).
 
 ---
 
@@ -271,7 +271,7 @@ class AnalystAgent:
 
 ---
 
-## Agentic Root-Cause Insights (Verified Against DuckDB SQL)
+## Key Drivers (Verified Against DuckDB SQL)
 {narrative}
 
 ---

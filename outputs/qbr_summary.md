@@ -1,7 +1,7 @@
 # QBR Exception Brief — 4-Week Synthetic CPG Performance
 
 **Period Covered:** 2026-11-07 through 2026-11-28 (4 weeks)  
-**Data Governance Audit:** 500 POS rows audited in DuckDB SQL; zero fan-out inflation; `Dollar_Sales` verified at **$1,762,681.87** (2 SQL join gates passed; 27 AI narrative claims verified).
+**Data Governance Audit:** 500 POS rows audited in DuckDB SQL; zero fan-out inflation; `Dollar_Sales` verified at **$1,762,681.87** (2 SQL join gates passed; 27 figures in the key drivers verified).
 
 ---
 
@@ -14,7 +14,7 @@
 
 ---
 
-## Agentic Root-Cause Insights (Verified Against DuckDB SQL)
+## Key Drivers (Verified Against DuckDB SQL)
 - **Top Growth Driver (SKU-2001 — SunSip Blood Orange Sparkling Water 8pk):** POS sales rose **$30,689.03** (**+58.4%**) from $52,518.87 (H1) to $83,207.90 (H2), with promo observations shifting from 5 in H1 to 2 in H2.
 - **Steepest Underperformer (SKU-2002 — SunSip Meyer Lemon Sparkling Water 8pk):** POS sales moved **$-18,223.93** (**-23.2%**) from $78,642.61 (H1) to $60,418.68 (H2), with promo observations moving from 3 in H1 to 8 in H2.
 - **Inventory Sell-Through Watch (Nutrition Bars):** Unit sell-through reached **166.7%** (126,650 POS units vs. 75,962 shipped units), signaling potential retail inventory drawdown if replenishment lags.
