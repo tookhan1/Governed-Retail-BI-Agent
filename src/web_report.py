@@ -35,7 +35,8 @@ def _sums(pos: pd.DataFrame, ship: pd.DataFrame) -> dict[str, Any]:
         "units": units,
         "ship_dollars": round(float(ship["Shipment_Dollars"].sum()), 2),
         "ship_units": ship_units,
-        "sold_per_100": _pct(units, ship_units),
+        # Kept nearly exact: rounding here and again on screen could show the wrong whole number.
+        "sold_per_100": _pct(units, ship_units, 6),
         "before": round(before, 2),
         "after": round(after, 2),
         "change": round(after - before, 2),
@@ -60,8 +61,8 @@ def _promo(pos: pd.DataFrame) -> dict[str, Any]:
     without_units = float(off["Unit_Sales"].mean()) if len(off) else 0.0
     comparable = bool(with_units and without_units)
     return {
-        "with_units": round(with_units, 1),
-        "without_units": round(without_units, 1),
+        "with_units": round(with_units, 6),
+        "without_units": round(without_units, 6),
         "lift_pct": _pct(with_units - without_units, without_units) if comparable else None,
         "with_price": round(float(on["Dollar_Sales"].sum() / on["Unit_Sales"].sum()), 2) if comparable else None,
         "without_price": round(float(off["Dollar_Sales"].sum() / off["Unit_Sales"].sum()), 2)
@@ -212,7 +213,7 @@ def _day(text: str) -> str:
     return f"{day:%b} {day.day}, {day.year}"
 
 
-def _load(db_path: str | Path) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, str]]:
+def load_tables(db_path: str | Path) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, str]]:
     """Read the audited sales and shipments, and label each week 'before', 'middle' or 'after'."""
     with duckdb.connect(str(db_path), read_only=True) as con:
         pos = con.execute("SELECT * FROM final_merged_pos").df()
@@ -235,13 +236,13 @@ def _period(pos: pd.DataFrame, halves: dict[str, str]) -> dict[str, Any]:
 
 def build_overview(db_path: str | Path) -> dict[str, Any]:
     """Return the period and the all-retailers view, for the slides."""
-    pos, ship, halves = _load(db_path)
+    pos, ship, halves = load_tables(db_path)
     return {"period": _period(pos, halves), "view": _view(pos, ship, halves)}
 
 
 def build_web_report(result: OrchestratorRunResult, checks: list[FileCheck]) -> dict[str, Any]:
     """Return the whole page as plain JSON-ready data."""
-    pos, ship, halves = _load(result.db_path)
+    pos, ship, halves = load_tables(result.db_path)
 
     audited = result.join_audits[-1]
     page_rows, page_dollars = len(pos), round(float(pos["Dollar_Sales"].sum()), 2)

@@ -53,7 +53,7 @@ def test_page_matches_the_deck_and_workbook(tmp_path: Path) -> None:
     movers = {r["SKU_ID"]: (r["h1_dollars"], r["h2_dollars"]) for r in deck.all_sku_movers}
     assert {p["sku"]: (p["before"], p["after"]) for p in view["products"]} == movers
     by_category = {r["Category"]: r["sell_through_pct"] for r in deck.category_rows}
-    assert {c["name"]: c["sold_per_100"] for c in view["categories"]} == by_category
+    assert {c["name"]: round(c["sold_per_100"], 1) for c in view["categories"]} == by_category
 
 
 def test_every_view_adds_up(sample: dict[str, Any]) -> None:
@@ -153,3 +153,13 @@ def test_review_includes_the_downloads(tmp_path: Path) -> None:
         "qbr_workbook.xlsx",
     ]
     assert built["report"]["new_retailers"] == {"ALDI": "Aldi"}
+
+
+def test_averages_are_only_rounded_once(sample: dict[str, Any]) -> None:
+    """950.49 was rounded to 950.5, and then shown as 951."""
+    pos = pd.read_csv(Path("raw_data", NAMES[0]))
+    names = pd.read_csv(Path("raw_data", NAMES[1])).drop_duplicates("SKU_ID").set_index("SKU_ID")["Category"]
+    promoted = pos[pos["Promo_Flag"] == "Y"]
+    exact = promoted.groupby(promoted["SKU_ID"].map(names))["Unit_Sales"].mean()
+    for category in sample["views"][ALL]["promo"]["categories"]:
+        assert f"{category['with_units']:.0f}" == f"{exact[category['name']]:.0f}"

@@ -35,7 +35,7 @@ async function start() {
   const { loadPyodide } = await import(`${PYODIDE}pyodide.mjs`);
   const py = await loadPyodide({ indexURL: PYODIDE });
   await py.loadPackage(["micropip", "pandas", "duckdb", "lxml", "pillow", "typing-extensions"]);
-  await py.pyimport("micropip").install(["openpyxl==3.1.5", "python-pptx==1.0.2"]);
+  await py.pyimport("micropip").install(["xlsxwriter==3.3.5", "python-pptx==1.0.2"]);
   const code = await fetch(new URL("python.zip", import.meta.url));
   if (!code.ok) throw new Error("The page's Python files could not be loaded.");
   py.unpackArchive(await code.arrayBuffer(), "zip");

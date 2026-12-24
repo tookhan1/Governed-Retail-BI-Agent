@@ -147,7 +147,7 @@ def test_aldi_dropin_registers_dynamically_and_reconciles(tmp_path: Path) -> Non
 
 
 def test_office_deliverables_and_excel_upc_text_format(tmp_path: Path) -> None:
-    """Verify PPTX (6 slides) and XLSX (4 tabs + '@' UPC text cells) generate accurately."""
+    """Verify PPTX (6 slides) and XLSX (5 tabs + '@' UPC text cells) generate accurately."""
     workspace = _copy_workspace(tmp_path, "raw_data")
 
     result = AgenticBIOrchestrator(base_dir=workspace, mode="offline").run()
@@ -162,14 +162,9 @@ def test_office_deliverables_and_excel_upc_text_format(tmp_path: Path) -> None:
     assert prs.slides[0].shapes.title.text_frame.text == "Retail QBR Builder"
 
     wb = openpyxl.load_workbook(str(xlsx_path))
-    assert wb.sheetnames == [
-        "Executive_Summary",
-        "Retailer_Scorecard",
-        "SKU_Drivers",
-        "Clean_Merged_POS",
-    ]
+    assert wb.sheetnames == ["Summary", "Scorecard", "Products", "Sales data", "Shipment data"]
 
-    ws_pos = wb["Clean_Merged_POS"]
+    ws_pos = wb["Sales data"]
     headers = [ws_pos.cell(row=1, column=c).value for c in range(1, ws_pos.max_column + 1)]
     upc_col = headers.index("UPC") + 1
 
