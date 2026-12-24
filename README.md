@@ -53,22 +53,14 @@ Your files are read by your own browser and never uploaded. The first import dow
 
 ## How it works
 
-```mermaid
-flowchart LR
-    A[Sales, products and<br>shipments CSVs] --> B[Triage<br>check and clean]
-    B --> C[Audit<br>join and reconcile]
-    C --> D[Analyst<br>find what moved]
-    D --> E[Deliverables<br>build the files]
-    E --> F[Web page]
-    E --> G[PowerPoint, Excel<br>and summary]
-```
+Every review goes through the same four steps, in this order:
 
 | Step | What it does |
 | --- | --- |
-| **Triage** | Checks the files, restores leading zeros in 12-digit UPCs, removes repeated products, and matches retailer codes such as `WMT` to names |
-| **Audit** | Joins the tables in DuckDB and compares row counts and dollars before and after. If a repeated key slips through, it cleans the product file and tries again |
-| **Analyst** | Compares the first half of the weeks with the second, then looks up every number in the written summary in the data |
-| **Deliverables** | Builds the PowerPoint deck and the Excel workbook, with UPCs stored as text |
+| **1. Triage** | Checks the files, restores leading zeros in 12-digit UPCs, removes repeated products, and matches retailer codes such as `WMT` to names |
+| **2. Audit** | Joins the tables in DuckDB and compares row counts and dollars before and after. If a repeated key slips through, it cleans the product file and tries again |
+| **3. Analyst** | Compares the first half of the weeks with the second, then looks up every number in the written summary in the data |
+| **4. Deliverables** | Builds the PowerPoint deck and the Excel workbook, with UPCs stored as text |
 
 The steps follow fixed rules, so the same files always give the same review. The command line has an optional Gemini mode that plans the cleaning and drafts the summary. It is off by default, and a draft with a number that isn't in the data is thrown out.
 
