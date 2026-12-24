@@ -1,167 +1,135 @@
-# Governed Retail BI Agent (`governed-retail-bi-agent`)
+# Retail QBR Builder
 
-A **100% synthetic**, multi-agent CPG retail Business Intelligence workflow built with **Python, DuckDB SQL, `python-pptx`, and `openpyxl`**. It pairs **LLM tool-calling** with **deterministic SQL/schema guardrails** to turn raw POS, product master, and shipment CSVs into audited, client-ready **PowerPoint (`.pptx`)**, **Excel (`.xlsx`)**, and **Markdown (`.md`)** QBR deliverables—with zero unverified AI claims and zero row fan-out inflation.
+[![Test and publish](https://github.com/tookhan1/Governed-Retail-BI-Agent/actions/workflows/test.yml/badge.svg)](https://github.com/tookhan1/Governed-Retail-BI-Agent/actions/workflows/test.yml)
 
-> **Data Privacy Notice:** All datasets in `raw_data/` and `sample_aldi_dropin/` are **100% synthetic**. No real company, client, retailer, or proprietary POS data is used anywhere in this repository.
+Turn three retail CSVs into a checked quarterly business review (QBR). Read it in your browser, or export it to PowerPoint and Excel.
 
----
+### [Open the live site](https://tookhan1.github.io/Governed-Retail-BI-Agent/)
 
-## 4-Agent Architecture
+There is nothing to install. It opens on a finished review of sample data, and you can swap in your own files.
 
-```text
-raw_data/ (immutable CSVs)
-  ├── pos_weekly_sales.csv
-  ├── product_master.csv
-  └── client_shipments.csv
-         │
-         ▼  [Agent 1: TriageAgent — src/agents/triage_agent.py]
-         │   • Validates CSV schema contracts (halts cleanly on missing columns)
-         │   • Profiles metadata only (zero raw rows sent to LLM)
-         │   • Auto-detects new retailers (e.g., ALDI → Aldi) & updates configs/
-         │   • Pads 12-digit UPCs & standardizes shipments into clean_data/
-         │
-         ▼  (JSON Handoff: TriageHandoff)
-         │
-         ▼  [Agent 2: AuditAgent — src/agents/audit_agent.py]
-         │   • Loads tables into DuckDB SQL with UPC locked as VARCHAR text
-         │   • Runs SQL LEFT JOINs with pre/post row & Dollar_Sales parity checks
-         │   • Self-heals duplicate-key fan-out faults on retry (--simulate-fault)
-         │
-         ▼  (JSON Handoff: AuditHandoff)
-         │
-         ▼  [Agent 3: AnalystAgent — src/agents/analyst_agent.py]
-         │   • Runs parameterized DuckDB BI queries (Retailer, Category, Promo, SKUs)
-         │   • Drills down into top growth & underperforming SKU anomalies
-         │   • Runs verify_claims_against_evidence() on all narrative numbers
-         │   • Writes outputs/qbr_summary.md
-         │
-         ▼  (JSON Handoff: AnalystHandoff)
-         │
-         ▼  [Agent 4: DeliverableAgent — src/agents/deliverable_agent.py]
-             • Builds 6-slide executive deck → outputs/qbr_presentation.pptx
-             • Builds 4-tab formatted workbook → outputs/qbr_workbook.xlsx
-               (12-digit UPC column explicitly locked as '@' Text format)
+[![The review page: a headline about sales growth above a shelf chart of which products gained and lost sales](docs/images/retail-qbr-builder.png)](https://tookhan1.github.io/Governed-Retail-BI-Agent/)
+
+> All data in this repository is synthetic. Retailer names are only labels, and none of the figures describe real companies.
+
+## The problem it solves
+
+A business review starts with sales, product and shipment files that rarely line up. One repeated row or one shortened UPC can change the story without anyone noticing.
+
+In the sample data, repeating just 20 of the 500 sales rows flips the headline from "Sales grew 6.6%" to "Sales fell 1.0%". This project catches that before the review is written, and shows that the totals survived every join.
+
+## What the review shows
+
+- **What moved:** products stack above a store shelf when sales grew and hang below it when they fell
+- **What to look at first:** the biggest gain, the biggest drop, and where store stock is running down
+- **Sold against shipped:** by retailer and category
+- **Promoted against not promoted:** units, prices and the difference
+- **Sales by week** and a searchable, sortable table of **every product**
+- **Why you can trust it:** row counts and dollars before and after each join
+
+You can filter the whole page by retailer, and download a 6-slide deck, a 4-tab workbook, or everything as a ZIP.
+
+## Use your own files
+
+Click **Use your own files** and drop in three CSVs. File names don't matter, because each file is recognised by its columns.
+
+| File | Columns it needs |
+| --- | --- |
+| Sales | `Week_Ending`, `Retailer`, `Region`, `SKU_ID`, `UPC`, `Dollar_Sales`, `Unit_Sales`, `TDPs`, `Promo_Flag` |
+| Products | `SKU_ID`, `UPC`, `Product_Description`, `Category`, `Brand`, `Base_Price` |
+| Shipments | `Week_Ending`, `Retailer_Abbrev`, `SKU_ID`, `UPC`, `Shipped_Cases`, `Shipped_Units`, `Shipment_Dollars` |
+
+Every file is checked first:
+
+| Stops the run and says why | Asks you to confirm |
+| --- | --- |
+| Missing columns | Repeated sales rows, with the dollar effect |
+| `$` signs or text in number columns | Blank sales or shipment amounts |
+| Dates Excel has rewritten, such as `11/7/2026` | Retailer codes it doesn't recognise |
+| UPCs that lost their leading zeros in the sales file | Retailers with sales but no shipments |
+| Products missing from the product file | Sales and shipments covering different weeks |
+
+Your files are read by your own browser and never uploaded. The first import downloads about 30 MB, because the page runs this repository's own Python through [Pyodide](https://pyodide.org). There is no server and no API key.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Sales, products and<br>shipments CSVs] --> B[Triage<br>check and clean]
+    B --> C[Audit<br>join and reconcile]
+    C --> D[Analyst<br>find what moved]
+    D --> E[Deliverables<br>build the files]
+    E --> F[Web page]
+    E --> G[PowerPoint, Excel<br>and summary]
 ```
 
----
+| Step | What it does |
+| --- | --- |
+| **Triage** | Checks the files, restores leading zeros in 12-digit UPCs, removes repeated products, and matches retailer codes such as `WMT` to names |
+| **Audit** | Joins the tables in DuckDB and compares row counts and dollars before and after. If a repeated key slips through, it cleans the product file and tries again |
+| **Analyst** | Compares the first half of the weeks with the second, then looks up every number in the written summary in the data |
+| **Deliverables** | Builds the PowerPoint deck and the Excel workbook, with UPCs stored as text |
 
-## Live Website
+The steps follow fixed rules, so the same files always give the same review. The command line has an optional Gemini mode that plans the cleaning and drafts the summary. It is off by default, and a draft with a number that isn't in the data is thrown out.
 
-**[Open the Retail QBR Builder](https://tookhan1.github.io/Governed-Retail-BI-Agent/)** (nothing to install)
+## Run it on your computer
 
-The page opens on a finished review of the sample data: what moved, sold against shipped, promoted against not promoted, sales by week, every product, and the proof that the totals hold. Filter it by retailer, or switch to the Aldi sample. PowerPoint and Excel are optional downloads.
+You need Python 3.11 or later.
 
-**Use your own files** takes three CSVs, checks them, and redraws the whole page from them. This repository's own Python (`src/`, with pandas and DuckDB) runs inside the visitor's browser through [Pyodide](https://pyodide.org), so there is no server, no API key, and no file ever leaves the computer. The first import downloads about 30 MB.
-
-### Build and preview it locally
 ```powershell
-.\.venv\Scripts\python.exe build_site.py
-.\.venv\Scripts\python.exe -m http.server --directory site
-```
-Then open `http://localhost:8000`.
-
-### How it is published
-Every push to `main` runs the tests, builds `site/`, and publishes it with GitHub Actions. This needs **Settings → Pages → Source: GitHub Actions** to be chosen once.
-
----
-
-## Desktop Version (Streamlit)
-
-Double-click **`run_ui.bat`** for a simpler version of the same tool that runs on your computer.
-
-1. **Import** your sales, products and shipments CSVs, or load one of the two built-in samples.
-2. **Check** what was found. Broken files (missing columns, `$` signs, Excel-style dates, lost UPC zeros) stop the run with an explanation. Suspicious ones (repeated rows, blank sales, unknown retailers) ask you to confirm first.
-3. **Run** the four agents. The UI always runs offline and never calls an API.
-4. **Download** the PowerPoint, Excel workbook, summary, or everything as a ZIP.
-
-Each import is kept in its own folder under `runs/` (ignored by Git), so `raw_data/`, `outputs/` and `configs/` are never changed. Delete old folders in `runs/` whenever you like.
-
----
-
-## Non-Technical Quick Start (Windows 1-Click)
-
-No coding or terminal experience required:
-1. Click **Code → Download ZIP** on GitHub and extract the folder (or open your local project folder).
-2. *(Optional)* Drop your own synthetic replacement CSVs (`pos_weekly_sales.csv`, `product_master.csv`, `client_shipments.csv`) into `raw_data/`.
-3. Double-click **`run.bat`**.
-   - On first run, `run.bat` automatically creates `.venv` and installs all required libraries from `requirements.txt`.
-   - When finished, it automatically opens the **`outputs/`** folder containing:
-     - `qbr_presentation.pptx` (6-slide executive QBR deck)
-     - `qbr_workbook.xlsx` (4-tab formatted Excel workbook with text-locked UPCs)
-     - `qbr_summary.md` (auditable Markdown brief)
-
-*(If any CSV has a missing or misnamed column, the Data Contract Gate stops cleanly and tells you exactly which column is missing vs. found.)*
-
----
-
-## Testing the Aldi Drop-In Kit (`sample_aldi_dropin/`)
-
-To verify how the agents adapt dynamically to a **brand-new retailer** (`Aldi` / `ALDI`) without any code edits:
-1. Copy the 3 CSVs from `sample_aldi_dropin/` into `raw_data/` (back up the original `raw_data/` files first, or regenerate them later with `generate_dummy_data.py`).
-2. Double-click `run.bat` (or run `.\.venv\Scripts\python.exe run_agentic_pipeline.py`).
-3. `TriageAgent` automatically detects `ALDI → Aldi`, registers it in `configs/retailer_rules.json`, logs `"newly_registered_retailers"` in `logs/agent_run_audit.json` for human review, and generates the updated Aldi QBR deck and Excel workbook.
-
----
-
-## Developer CLI Quick Start
-
-### 1. Set up virtual environment and install dependencies
-```powershell
+git clone https://github.com/tookhan1/Governed-Retail-BI-Agent.git
+cd Governed-Retail-BI-Agent
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-### 2. Run the 4-Agent Pipeline
+**Preview the website** at `http://localhost:8000`:
+
 ```powershell
-# Standard run (always offline: no API calls, even if GEMINI_API_KEY is set)
+.\.venv\Scripts\python.exe build_site.py
+.\.venv\Scripts\python.exe -m http.server --directory site
+```
+
+**Run the pipeline** on the files in `raw_data/` and write the results to `outputs/`:
+
+```powershell
 .\.venv\Scripts\python.exe run_agentic_pipeline.py
-
-# Demonstrate self-healing SQL join recovery on duplicate-key fan-out
-.\.venv\Scripts\python.exe run_agentic_pipeline.py --simulate-fault
-
-# Force live Gemini function-calling (requires $env:GEMINI_API_KEY)
-.\.venv\Scripts\python.exe run_agentic_pipeline.py --mode gemini
 ```
 
-### 3. Run the Automated Test Suite (CI Runs on Every Push to `main`)
+| Option | What it does |
+| --- | --- |
+| `--simulate-fault` | Skips a cleaning step on purpose, to show the audit catching and fixing it |
+| `--mode gemini` | Uses Gemini. Needs `GEMINI_API_KEY`, and sends column details and summary figures but no raw rows |
+
+**Prefer not to use a terminal?** On Windows, double-click `run.bat` to run the pipeline, or `run_ui.bat` for a simpler desktop version of the app. Both set themselves up the first time.
+
+## Tests and publishing
+
 ```powershell
-.\.venv\Scripts\pytest.exe -v
+.\.venv\Scripts\python.exe -m pytest
 ```
 
-### 4. Publish Verified Changes to GitHub
-Run **`publish.bat`** (runs `pytest -v`, shows `git status`, and pauses for your confirmation before running `git add`, `git commit`, and `git push`).
+The tests cover the file checks, the joins, the calculations, both apps and the exported files. Every push to `main` runs them, and the website is only updated if they pass.
 
----
-
-## Repository Layout
+## Project layout
 
 ```text
-├── .github/workflows/test.yml     # GitHub Actions CI (Ubuntu + Python 3.11 + pytest)
-├── configs/retailer_rules.json    # Externalized retailer code map & UPC rules
-├── sample_aldi_dropin/            # Drop-in synthetic test kit featuring Aldi / ALDI
-├── src/
-│   ├── llm_client.py              # Dual-mode Gemini REST + offline policy tool-calling client
-│   ├── agents/
-│   │   ├── handoffs.py            # Typed JSON handoff contracts between agents
-│   │   ├── triage_agent.py        # Agent 1: Schema contract, metadata triage, retailer detection
-│   │   ├── audit_agent.py         # Agent 2: DuckDB SQL joins & self-healing recovery
-│   │   ├── analyst_agent.py       # Agent 3: SQL BI analytics, claim verifier & Markdown brief
-│   │   ├── deliverable_agent.py   # Agent 4: PowerPoint (.pptx) & Excel (.xlsx) builder
-│   │   └── orchestrator.py        # Coordinates all 4 agents & writes JSON audit log
-│   ├── run_workspace.py           # Separate folder per import & results ZIP
-│   ├── web_report.py              # Every number and sentence shown on the website
-│   ├── web_session.py             # The website's two steps: check files, build review
-│   └── tools/
-│       ├── data_tools.py          # Schema checks, pandas cleaners, DuckDB SQL audit & queries
-│       └── file_checks.py         # Plain-English file checks shared by the UI and command line
-├── tests/                         # Pytest suite (pipeline, file checks, UI click-throughs)
-├── web/                           # Website page, styling, and the worker that runs Python in the browser
-├── build_site.py                  # Builds the website into site/ (published by GitHub Actions)
-├── app.py                         # Desktop version (Streamlit UI)
-├── run_ui.bat                     # 1-click UI launcher
-├── run.bat                        # 1-click coworker launcher (auto-setup + run + open outputs)
-├── publish.bat                    # Human-gated test & GitHub push helper
-├── run_agentic_pipeline.py        # CLI entry point
-├── generate_dummy_data.py         # Synthetic default raw_data/ generator
-└── requirements.txt
+src/agents/              The four steps, and the code that runs them in order
+src/tools/               File checks, cleaning, DuckDB joins and queries
+src/web_report.py        Every number and sentence on the website
+web/                     The page, its styling, and the worker that runs Python in the browser
+build_site.py            Builds the website into site/
+app.py                   Desktop version (Streamlit)
+run_agentic_pipeline.py  Command line version
+raw_data/                Sample data, never changed by the code
+sample_aldi_dropin/      A second sample with a new retailer
+configs/                 Retailer codes and UPC rules
+tests/                   Test suite
 ```
+
+**Built with** Python, pandas, DuckDB, python-pptx, openpyxl, Pyodide, Streamlit, pytest and GitHub Actions.
+
+## Related projects
+
+- [CPG Market Pulse](https://github.com/tookhan1/CPG-Market-Pulse-Agent): a daily dashboard of retail industry news
+- [Promo Lift & Margin Simulator](https://github.com/tookhan1/Promo-Lift-Simulator): what a promotion does to units, margin and profit
