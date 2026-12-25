@@ -127,3 +127,7 @@ tests/                   Test suite
 
 - [CPG Market Pulse](https://github.com/tookhan1/CPG-Market-Pulse): a daily dashboard of retail industry news
 - [Promo Lift & Margin Simulator](https://github.com/tookhan1/Promo-Lift-Simulator): what a promotion does to units, margin and profit
+
+## License
+
+[MIT](LICENSE). You are welcome to use it, change it and share it.
